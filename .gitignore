@@ -8,3 +8,6 @@ data/
 
 # Build output
 build/
+
+# Personal study notes (not published)
+report/guida_studio.md
