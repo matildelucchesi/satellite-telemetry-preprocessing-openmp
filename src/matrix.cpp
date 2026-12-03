@@ -3,28 +3,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
-#include <limits>
 #include <stdexcept>
 
-Matrix allocate_matrix(std::size_t rows, std::size_t cols) {
-    if (rows != 0 && cols > std::numeric_limits<std::size_t>::max() / sizeof(double) / rows) {
-        throw std::runtime_error("matrix too large");
+MatrixT<float> to_float(const Matrix& X) {
+    MatrixT<float> F = allocate_matrix<float>(X.rows, X.cols);
+    const std::size_t count = X.rows * X.cols;
+    for (std::size_t k = 0; k < count; ++k) {
+        F.data[k] = static_cast<float>(X.data[k]);
     }
-    std::size_t bytes = rows * cols * sizeof(double);
-    // std::aligned_alloc requires the size to be a multiple of the alignment: round up
-    std::size_t padded = (bytes + kCacheLine - 1) / kCacheLine * kCacheLine;
-    if (padded == 0) padded = kCacheLine;
-
-    auto* p = static_cast<double*>(std::aligned_alloc(kCacheLine, padded));
-    if (p == nullptr) {
-        throw std::runtime_error("cannot allocate " + std::to_string(bytes) + " bytes");
-    }
-
-    Matrix m;
-    m.rows = rows;
-    m.cols = cols;
-    m.data.reset(p);
-    return m;
+    return F;
 }
 
 Matrix load_matrix(const std::string& path) {
@@ -55,10 +42,25 @@ Matrix load_matrix(const std::string& path) {
                                  ", D=" + std::to_string(cols));
     }
 
-    Matrix m = allocate_matrix(rows, cols);
+    Matrix m = allocate_matrix<double>(rows, cols);
     const std::size_t count = rows * cols;
     if (std::fread(m.data.get(), sizeof(double), count, f) != count) {
         throw std::runtime_error(path + ": read error");
     }
     return m;
+}
+
+void save_matrix(const std::string& path, const double* data, std::size_t rows, std::size_t cols) {
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (f == nullptr) {
+        throw std::runtime_error("cannot create " + path);
+    }
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> guard(f, &std::fclose);
+
+    const std::int64_t header[2] = {static_cast<std::int64_t>(rows), static_cast<std::int64_t>(cols)};
+    const std::size_t count = rows * cols;
+    if (std::fwrite(header, sizeof(std::int64_t), 2, f) != 2 ||
+        std::fwrite(data, sizeof(double), count, f) != count) {
+        throw std::runtime_error(path + ": write error");
+    }
 }

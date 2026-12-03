@@ -1,0 +1,31 @@
+// Stage 1: per-column statistics (mean, standard deviation, min, max).
+//
+// Template parameters (used for the float-vs-double experiment):
+//   T    type of the stored data        (double for the pipeline, float for the experiment)
+//   Acc  type of the accumulators       (defaults to T)
+// Instantiated for <double, double>, <float, float> and <float, double>.
+#pragma once
+
+#include <vector>
+
+#include "matrix.hpp"
+
+struct ColumnStats {
+    std::vector<double> mean;   // D values (converted to double at the end, whatever Acc is)
+    std::vector<double> std;    // population standard deviation (divides by N)
+    std::vector<double> min;
+    std::vector<double> max;
+};
+
+// Two-pass variance; the matrix is scanned row by row (row-major).
+//   pass 1: sum, min, max        -> mean
+//   pass 2: sum of (x - mean)^2  -> std
+template <typename T, typename Acc = T>
+ColumnStats stats_two_pass_seq(const MatrixT<T>& X);
+
+// Welford's one-pass algorithm; the matrix is scanned row by row.
+//   after row i (n = i + 1 values seen):
+//     delta = x - mean;  mean += delta / n;  M2 += delta * (x - mean)
+//   std = sqrt(M2 / N)
+template <typename T, typename Acc = T>
+ColumnStats stats_welford_seq(const MatrixT<T>& X);

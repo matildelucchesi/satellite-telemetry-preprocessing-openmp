@@ -13,11 +13,19 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
 find_package(OpenMP REQUIRED)
 
-# Common code: matrix storage and file loader
-add_library(matrix STATIC src/matrix.cpp)
+# Common code: matrix storage, file I/O, pipeline stages
+add_library(matrix STATIC src/matrix.cpp src/stats.cpp)
 target_include_directories(matrix PUBLIC src)
 target_compile_options(matrix PUBLIC -Wall -Wextra -march=native)
 
 # Check that C++ reads the matrix file exactly as NumPy does
 add_executable(check_load src/check_load.cpp)
 target_link_libraries(check_load PRIVATE matrix)
+
+# Stage 1: per-column statistics
+add_executable(stats src/stats_main.cpp)
+target_link_libraries(stats PRIVATE matrix)
+
+# Stage 1, numerical experiment: two-pass vs Welford, float vs double
+add_executable(stats_precision src/stats_precision.cpp)
+target_link_libraries(stats_precision PRIVATE matrix)
