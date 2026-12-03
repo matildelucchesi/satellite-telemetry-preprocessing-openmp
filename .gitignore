@@ -1,0 +1,10 @@
+# Claude Code local context (not published)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Data files (large, not published)
+data/
+
+# Build output
+build/

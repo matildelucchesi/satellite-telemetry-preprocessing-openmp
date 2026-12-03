@@ -1,0 +1,160 @@
+# Appunti per la relazione
+
+Raccolta progressiva delle informazioni utili alla relazione, organizzata secondo le sezioni della traccia.
+Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure · **[da fare]** informazione ancora da raccogliere.
+
+---
+
+## Abstract / Introduction
+- Corso: *Parallel Programming for Machine Learning* (UniFi), mid-term; traccia "Normalization + pre-processing".
+- Obiettivo: pipeline di pre-processing di una matrice N × D (campioni × feature) in C++, versione sequenziale e parallela con OpenMP + SIMD; misura e spiegazione dello speedup.
+- Motivazione applicativa: telemetria satellitare (righe = istanti, colonne = sensori).
+  - statistiche per colonna → comportamento "normale" di ogni sensore;
+  - normalizzazione → sensori con unità e scale diverse resi confrontabili (senza, i sensori con valori grandi dominano covarianza e PCA);
+  - covarianza → quali sensori/sottosistemi variano insieme;
+  - prima componente principale → modo di variazione dominante (es. ciclo orbitale luce/ombra);
+  - extra: errore di ricostruzione come punteggio di anomalia.
+- È il pre-processing tipico prima di un modello di anomaly detection (contesto del benchmark ESA-ADB).
+
+## Dataset
+- ESA Anomaly Dataset, Mission1 — Zenodo 12528695, licenza CC BY 3.0 IGO; benchmark: github.com/kplabs-pl/ESA-ADB. **[da fare]** citazione completa (BibTeX) per relazione e README.
+- 76 canali, ~14 anni; timestamp irregolari → ricampionamento su griglia fissa (zero-order hold, 1 campione ogni 30 s, come ESA-ADB), fatto una volta in Python, non incluso nei tempi.
+- Dimensione stimata dopo ricampionamento: ~15·10⁶ righe × 76 → ~9 GB in double. **[da fare]** verificare N reale e decidere come gestirlo con la RAM disponibile.
+- Sviluppo su matrice sintetica 10⁶ × 100 double = 10⁸ elementi × 8 B = **800 MB** (1,6 GB con una seconda matrice per l'output normalizzato).
+
+### Dati sintetici
+- Scopo: validare il **codice** (statistiche, normalizzazione, covarianza/PCA; versione parallela = versione sequenziale), perché il risultato giusto è noto in anticipo; sviluppare prima di avere i dati ESA; scegliere liberamente la dimensione (piccola per il debug, grande per i tempi, variabile per lo scaling).
+- Generati da uno script Python in `scripts/`, salvati nello stesso formato binario dei dati ESA (vedi D2).
+- **Ingrediente 1 – sensori con scale diverse [deciso]**: ogni colonna ha un centro (media) e un'ampiezza (dev. std) propri, scelti a caso in intervalli larghi; valori estratti da una distribuzione normale; **seme fisso** per la riproducibilità.
+  - Motivo: riproduce la telemetria reale (unità e scale diverse) e rende verificabile la normalizzazione (dopo lo z-score ogni colonna deve avere media 0 e dev. std 1).
+- **Ingrediente 2 – una colonna costante [deciso]** (sensore spento/bloccato).
+  - Motivo: dev. std = 0 e max − min = 0 → z-score e min-max dividono per zero → NaN, che si propaga a covarianza e PCA. Obbliga a gestire il caso nel codice e lo fa emergere subito in sviluppo invece che sui dati ESA.
+  - **[da fare]** scegliere come gestirlo nel codice (quando si progetta la normalizzazione).
+- **Ingrediente 3 – una colonna con centro enorme (~10⁸) e ampiezza 1 [deciso]**.
+  - Motivo: la formula a una passata `var = E[x²] − (E[x])²` sottrae due numeri enormi e quasi uguali (~10¹⁶) per ottenere ~1 → cancellazione catastrofica: con le ~16 cifre significative del `double` (~7 del `float`) il risultato può essere del tutto sbagliato, anche negativo.
+  - Serve a mostrare il confronto richiesto dalla traccia: formula ingenua vs **due passate** (precisa, ma legge i dati due volte) vs **Welford** (precisa con una passata); e `float` vs `double` (con `float` il problema compare con centri molto più piccoli).
+  - Dev. std vera nota (~1) → errore misurabile.
+- **Ingrediente 4 – un gruppo di sensori correlati [deciso]** (~10 colonne).
+  - Un segnale nascosto comune (onda lenta, come il ciclo luce/ombra dell'orbita) sommato a ogni colonna del gruppo con un peso diverso (anche negativo), più il rumore proprio di ogni colonna; le altre colonne restano indipendenti.
+  - Motivo: riproduce sensori guidati da una causa comune (temperatura dei pannelli, corrente, tensione della batteria); la covarianza deve mostrare il gruppo e la prima componente principale deve ritrovare il segnale comune → risultato atteso noto per validare covarianza e power iteration (oltre al confronto con scikit-learn).
+
+#### Come abbiamo costruito la ricetta (processo)
+- Punto di partenza: chiarito che i dati sintetici **non** sostituiscono i dati ESA e **non** servono a validare la matrice (che è solo un contenitore), ma a validare **i calcoli** del programma, perché solo su dati costruiti da noi il risultato giusto è noto in anticipo.
+- Criterio guida: **ogni ingrediente corrisponde a uno stadio della pipeline da verificare** (o a un caso che lo può rompere):
+  - statistiche + normalizzazione → ingrediente 1 (scale diverse);
+  - divisione per zero nella normalizzazione → ingrediente 2 (colonna costante);
+  - precisione numerica della varianza (punto 4 della traccia) → ingrediente 3 (centro enorme);
+  - covarianza + PCA → ingrediente 4 (gruppo correlato).
+- Ordine: dal caso più semplice al più complesso; un ingrediente alla volta, ognuno approvato prima di passare al successivo e implementato subito nello script.
+
+#### Scelte di implementazione dello script (`scripts/generate_synthetic.py`) **[deciso]**
+- Generatore NumPy `np.random.default_rng(seed)` con seme fisso (42).
+- Posizione delle colonne speciali, fissa: colonna 0 = costante (7,0); colonna 1 = centro 10⁸, ampiezza 1; colonne 2…11 = gruppo correlato; le altre = solo ingrediente 1. Servono quindi D ≥ 12 (D = 16 nelle prove).
+- Centri ~ uniformi in [−1000, 1000]; ampiezze = 10^u con u uniforme in [−2, 2] (da 0,01 a 100).
+  - Motivo: scegliere a caso l'**esponente** distribuisce le ampiezze su più ordini di grandezza; con un'uniforme diretta quasi tutte sarebbero dello stesso ordine.
+- Segnale nascosto: `sin(2π t / 180)`, con t = indice di riga; 180 righe = un'orbita bassa di ~90 min campionata ogni 30 s.
+- Pesi del gruppo: `peso_j = segno_j · r_j · ampiezza_j`, con r_j uniforme in [2, 5] e segno ±1 a caso.
+  - Motivo del fattore `ampiezza_j`: le colonne hanno scale molto diverse; un peso fisso sarebbe invisibile nei sensori con rumore grande ed enorme in quelli con rumore piccolo. Così il segnale è 2-5 volte il rumore proprio in **ogni** sensore del gruppo.
+  - Motivo del segno: sensori reali che scendono quando altri salgono (correlazione negativa).
+- Somma al gruppo con `X[:, 2:12] += np.outer(signal, weights)` (tabella N × 10 con elemento (i, j) = segnale_i · peso_j).
+- **Verifica del generatore** (N = 10⁵, D = 16, dopo z-score):
+  - correlazioni dentro il gruppo ≈ ±0,7-0,8 (segno coerente con i pesi); tra gruppo e altre colonne |r| ≤ 0,006;
+  - autovalori della covarianza: 8,5 per il primo, ≈ 1 per i successivi;
+  - prima componente principale con pesi ≈ ±0,3 solo sulle colonne 2…11 e ≈ 0 altrove → la PCA ritrova esattamente il gruppo costruito.
+- Nota: con N piccolo media e dev. std campionarie si discostano da quelle impostate (es. colonna 1 con N = 5: dev. std 0,59 invece di 1); con N grande convergono. Le verifiche quantitative vanno fatte con N grande.
+- Parametri da terminale (nessuna modifica al codice per cambiare dimensione): `--rows` (N, default 10⁶), `--cols` (D, default 100, minimo 12 per le colonne speciali), `--seed` (default 42), `--out` (default `data/synthetic.bin`), `--show` (stampa la matrice, solo per prove piccole). Esempio di debug: `python3 scripts/generate_synthetic.py --rows 5 --cols 16 --show --out data/synthetic_small.bin`.
+  - Motivo: per gli esperimenti di scaling serviranno matrici di dimensioni diverse; con i parametri si rigenerano senza toccare il codice, e il seme rende ogni file riproducibile.
+- Generazione della matrice di sviluppo 10⁶ × 100: file di 800 MB, ~3,7 s (generazione + scrittura + rilettura di controllo), picco di memoria ~1,7 GB (matrice + copia riletta per il confronto).
+- **Primo risultato numerico (anteprima per la relazione)** sulla matrice 10⁶ × 100, colonna 1 (centro 10⁸, dev. std vera ≈ 1,0004, varianza ≈ 1,0009):
+  - formula a una passata `E[x²] − (E[x])²` in `double` → varianza **0,0** (tutte le cifre utili perse);
+  - stessa formula in `float` → varianza **−3,2·10⁹** (negativa, impossibile);
+  - conferma che l'ingrediente 3 fa emergere la cancellazione catastrofica; da confrontare con due passate e Welford nel codice C++.
+- Verifica sulla matrice grande: colonna 0 dev. std = 0 esatta; colonna 1 media 10⁸, dev. std 1,0004; primo autovalore della covarianza (dopo z-score, senza la colonna costante) 8,24, i successivi ≈ 1,02.
+
+## Algorithm description
+
+### D1 – Layout dei dati in memoria **[deciso]**
+- Blocco contiguo unico di N·D `double`, **row-major**: elemento (i, j) in `X[i*D + j]`.
+- Alternative scartate: `double**` (righe allocate separatamente), `std::vector<std::vector<double>>`.
+- Motivi:
+  - località spaziale: la cache trasferisce cache line da 64 B = 8 double; leggendo in sequenza si usa tutta la linea;
+  - il prefetcher hardware anticipa gli accessi sequenziali;
+  - i caricamenti SIMD richiedono elementi contigui;
+  - nessuna indirezione (con `double**` ogni accesso richiede prima la lettura del puntatore alla riga);
+  - con il parallelismo per righe, ogni thread riceve un blocco contiguo di memoria e lo legge in sequenza.
+- Accesso per colonna in row-major: stride di D elementi (D = 76 → 608 B) → ogni accesso in una cache line diversa, 7/8 dei byte trasferiti sprecati. Per questo le statistiche si calcolano scorrendo per righe e aggiornando tutte le D colonne insieme. **[da fare]** misurare il confronto row-wise vs column-wise (richiesto dalla traccia).
+- Indici di tipo `std::size_t` (64 bit): N·D·8 B ≈ 9·10⁹ supera il massimo di un `int` (≈ 2,1·10⁹); attenzione all'overflow di `i*D` se i fattori sono `int`.
+- Base del blocco allineata a 64 B (inizio di una cache line). Le righe successive non sono allineate (608 B non è multiplo di 64); padding delle righe = possibile esperimento extra.
+
+### D2 – Provenienza dei dati e formato del file **[deciso]**
+- Catena: file ESA grezzi → script Python in `scripts/` (ricampionamento, una volta sola) → file binario in `data/` → programma C++ che lo carica nel blocco di D1.
+- La trasformazione dei dati (timestamp irregolari → tabella N × D) la fa solo Python; il C++ riceve sempre una tabella già pronta.
+- Formato del file: **binario**, non CSV.
+  - Un `double` occupa sempre 8 B; in testo ~20 caratteri (matrice 10⁶ × 100: 800 MB contro ~2 GB).
+  - Nessuna conversione da testo a numero in lettura; nessuna perdita di precisione.
+- **Header all'inizio del file: N (righe) e D (colonne)**, poi gli N·D `double` riga per riga (row-major).
+  - Motivo: dalla sola dimensione del file non si ricava la forma della tabella (10⁸ valori = 10⁶ × 100 oppure 10⁷ × 10…).
+  - Alternative scartate: file di metadati separato (può separarsi dal file dati), dimensioni nel nome del file (fragile).
+- Il file viene letto **prima** di far partire il cronometro (nessun I/O nei tempi).
+- Lo **stesso file** viene letto da NumPy per la validazione → C++ e NumPy lavorano sugli stessi identici numeri; eventuali differenze vengono solo dal calcolo.
+- I dati sintetici di sviluppo usano lo stesso formato: il programma C++ non distingue tra dati ESA e sintetici.
+- **Come ci siamo arrivati (processo):**
+  1. Prima confusione da chiarire: i dati ESA **non** si danno direttamente al C++. La trasformazione (ricampionamento) la fa uno script Python, che produce un file intermedio; la matrice in RAM è la copia in memoria di quel file.
+  2. Scelta testo vs binario: confronto di dimensione, velocità di lettura e precisione → binario.
+  3. Domanda chiave: *se il file contiene solo numeri in fila, il C++ può ricavare N e D dalla dimensione del file?* No: lo stesso numero totale di valori corrisponde a forme diverse (10⁸ = 10⁶ × 100 = 10⁷ × 10…). Quindi la forma va scritta esplicitamente.
+  4. Confronto di tre modi per scriverla (header, file di metadati, nome del file) → header, perché il file si descrive da solo e non può "perdere" le sue dimensioni. Analogia usata: l'etichetta sulla scatola.
+  5. Il tipo degli interi dell'header è stato lasciato aperto e fissato solo al momento di scrivere il codice di salvataggio (int64).
+- Header: N e D come **interi a 64 bit** (`int64` in NumPy, `std::int64_t` in C++) → 16 B, poi i `double` (8 B ciascuno). **[deciso]**
+  - Motivo: N per i dati ESA (~15·10⁶) e N·D richiedono interi grandi; un tipo a dimensione fissa garantisce che Python e C++ leggano/scrivano gli stessi byte.
+  - Dimensione attesa del file: 16 + 8·N·D byte (controllo semplice dopo la scrittura).
+- La cartella `data/` è esclusa da git (`.gitignore`).
+- **Implementazione Python [deciso]**: lettura e scrittura del formato in un modulo unico, `scripts/matrix_io.py` (`write_matrix`, `read_matrix`), importato da tutti gli script (generatore sintetico, poi ricampionamento ESA e validazione).
+  - Motivo: il formato è definito in un solo punto; se cambia, si modifica un solo file e tutti gli script restano coerenti.
+  - `read_matrix` controlla che la dimensione del file sia 16 + 8·N·D byte prima di leggere: un file troncato o corrotto dà un errore chiaro invece di numeri sbagliati (verificato con un file troncato di 8 byte).
+  - Il generatore, dopo il salvataggio, rilegge il file e verifica che sia **identico bit per bit** alla matrice generata (`np.array_equal`, confronto esatto): prova che il formato non perde informazione.
+- **Implementazione C++ [deciso]** (`src/matrix.hpp`, `src/matrix.cpp`):
+  - `struct Matrix { rows, cols, data }`: `rows`/`cols` di tipo `std::size_t`; `data` è un `std::unique_ptr<double[]>` con deleter `std::free` → la memoria si libera da sola (niente `free` dimenticati).
+  - `allocate_matrix`: `std::aligned_alloc(64, …)` → blocco che inizia su una cache line (D1); la dimensione viene arrotondata a un multiplo di 64 B, come richiede `aligned_alloc`. Controllo di overflow su N·D·8 prima di allocare.
+  - `load_matrix`: `fopen`/`fread` in binario; legge l'header (`std::int64_t` × 2), controlla N, D > 0 e che la dimensione del file sia 16 + 8·N·D (stesso controllo del lato Python), poi un'unica `fread` di N·D double direttamente nel blocco allineato. Ogni errore → eccezione con messaggio chiaro (file mancante, header corto, file troncato).
+  - Accesso all'elemento: `m.at(i, j)` = `data[i * cols + j]` (row-major, D1).
+- **Verifica lettore C++ vs NumPy**: `build/check_load` stampa N, D, l'allineamento e 7 elementi scelti (inizio, metà, fine, colonne speciali) con 17 cifre significative (precisione completa di un `double`); stampati gli stessi elementi da NumPy → **output identici** su `synthetic_small.bin` (5 × 16) e `synthetic.bin` (10⁶ × 100); blocco allineato a 64 B: sì. Testati anche file mancante e file troncato (errore corretto).
+- Build: CMake (≥ 3.20), C++20, default `Release` con `-O3 -march=native -Wall -Wextra`; codice comune in una libreria statica `matrix`, ogni programma la usa. Cartella `build/` esclusa da git.
+  ```
+  cmake -S . -B build
+  cmake --build build
+  ./build/check_load data/synthetic.bin
+  ```
+
+## Experimental setup
+
+### Hardware
+- CPU: Intel Core i7-13620H (13ª gen.), architettura ibrida: **6 P-core** (con hyperthreading) + **4 E-core** = 10 core fisici, **16 thread** hardware. **[da fare]** confermare su ark.intel.com / Gestione attività e annotare frequenze base/turbo.
+- WSL 2 riporta una topologia non reale ("8 core × 2 thread", hypervisor Microsoft): la distinzione P/E non è visibile da Linux → da dichiarare.
+- SIMD: SSE4.2, AVX, **AVX2**, **FMA**; nessun AVX-512 → 4 double (8 float) per istruzione vettoriale.
+- Cache (come riportate da WSL, valori approssimati): L1d 48 KiB per core, L3 24 MiB condivisa.
+- Memoria: ~15 GiB visibili da WSL (+ 4 GiB swap), 1 nodo NUMA. **[da fare]** RAM totale della macchina e tipo/frequenza (per la banda teorica).
+
+### Software
+- Repository, build e dati nel file system Linux di WSL 2 (`/home/...`), non in `/mnt/c`: l'accesso da WSL 2 al file system Windows passa da un layer di condivisione lento. **[deciso]**
+- Ubuntu su WSL 2 (Windows 11). **[da fare]** versione di Ubuntu (`lsb_release -a`) e del kernel WSL (`uname -r`).
+- Compilatori: **g++ 15.2.0** (Ubuntu 15.2.0-16ubuntu1), **clang++ 21.1.8** (Ubuntu, LLVM 21) con `-fopenmp`; Archer disponibile in `/usr/lib/llvm-21/lib/libarcher.so`.
+- **CMake 4.2.3**.
+- Python 3 con **NumPy 2.3.5**, **pandas 2.3.3**, **scikit-learn 1.7.2** (validazione e grafici).
+- perf: **[da fare]** su WSL 2 richiede una configurazione a parte.
+- Problema incontrato: lanciando lo script da un terminale **PowerShell** (Windows) compare `ModuleNotFoundError: No module named 'numpy'`, perché il Python di Windows è un'installazione separata senza NumPy. Soluzione **[deciso]**: usare sempre il terminale **Ubuntu (WSL)**; aprire VS Code da Ubuntu con `code .` (in basso a sinistra "WSL: Ubuntu"), così ogni terminale integrato è Ubuntu. Tutto l'ambiente (compilatori, OpenMP, Archer, Python con NumPy) vive in WSL.
+- Build di misura `-O3 -march=native -fopenmp`; confronto senza SIMD `-fno-tree-vectorize`; report `-fopt-info-vec-optimized/-missed`; controllo race con `-fsanitize=thread` + Archer.
+
+### Metodologia
+- Thread: 1, 2, 4, 8, 16 (16 = thread hardware disponibili); oltre 16 = oversubscription, eventualmente misurata e presentata come tale.
+- ≥ 5 esecuzioni + 1-2 di warm-up scartate; mediana/media, dev. std, min, max; tempi con `omp_get_wtime()` o `steady_clock`, solo calcolo (niente I/O).
+
+## Results and analysis — ipotesi da verificare
+- **[ipotesi]** Matrice (800 MB) ≫ L3 (24 MiB): ogni passata legge dalla RAM → statistiche e normalizzazione limitate dalla banda di memoria; la covarianza (~D operazioni per elemento letto) più compute-bound → scala meglio.
+- **[ipotesi]** Con schedule `static` e porzioni uguali, i thread sugli E-core finiscono dopo → squilibrio di carico; `dynamic`/`guided` potrebbero aiutare.
+- **[ipotesi]** Power iteration (matrice D × D, D ≈ 76-100) troppo piccola per beneficiare dei thread → Amdahl + overhead delle barriere.
+
+## Discussion
+- (da riempire con i risultati)
+
+## Conclusions
+- (da riempire)
