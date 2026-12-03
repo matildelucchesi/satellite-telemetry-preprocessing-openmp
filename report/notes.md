@@ -125,6 +125,50 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   ./build/check_load data/synthetic.bin
   ```
 
+### D3 – Stadio 1: statistiche per colonna **[deciso]**
+- Output: per ogni colonna media, dev. std, min, max (4 vettori di D valori), usati dalla normalizzazione.
+- Scansione **per righe** (D1): D accumulatori aperti, ogni riga aggiorna tutte le colonne.
+- Dev. std **di popolazione** (divisione per N, non N − 1), come `numpy.std` di default e `StandardScaler`.
+- Metodi per la varianza:
+  - **principale: due passate** (passata 1: somma, min, max → media; passata 2: somma di (x − media)²). Preciso, semplice da verificare, e ogni passata è una somma → riduzione parallela standard in OpenMP.
+  - **confronto: Welford** (una passata, aggiornamento incrementale di media e M2): richiesto dalla traccia (punto 4).
+  - **confronto: `float` vs `double`**: richiesto dalla traccia (punto 4).
+- **Implementazione sequenziale (due passate)** in `src/stats.cpp` (`stats_two_pass_seq`), programma `build/stats <matrice> [risultati]`:
+  - ciclo esterno sulle righe, interno sulle colonne; puntatori `__restrict`; min/max inizializzati con la prima riga; `1/N` precalcolato.
+  - Il tempo misura **solo il calcolo** (`std::chrono::steady_clock`); il caricamento del file è fuori dalla misura.
+  - I risultati (4 × D: media, dev. std, min, max) si salvano con `save_matrix` nello **stesso formato binario** dei dati → letti da Python con `read_matrix`.
+- **Validazione** (`scripts/validate_stats.py`): confronto con `numpy.mean/std/min/max` e `sklearn.preprocessing.StandardScaler` (`mean_`, `sqrt(var_)`; si usa `var_` perché `scale_` vale 1 per le colonne costanti), tolleranza relativa 10⁻¹⁰.
+  - 10⁶ × 100: errore relativo massimo 2,2·10⁻¹⁶ (media), 2,6·10⁻¹⁴ (std vs NumPy), 3,8·10⁻¹³ (std vs scikit-learn); min e max identici. Differenze dovute solo all'ordine delle somme (NumPy usa la somma a coppie).
+  - Colonna 0 (costante): dev. std **esattamente 0**. Colonna 1 (centro 10⁸): dev. std 1,000439 (corretta, contro 0,0 della formula veloce).
+- **Primo tempo** (sequenziale, `-O3 -march=native`, 10⁶ × 100): **0,10 s** per le due passate.
+  - **[ipotesi]** 2 passate × 800 MB in 0,10 s ≈ 16 GB/s letti: ordine di grandezza della banda di memoria → stadio limitato dalla memoria; da confrontare con STREAM.
+  - **[da fare]** il requisito "sequenziale ≥ ~10 s" è lontano: servirà una matrice più grande (ESA completa) e/o la pipeline completa (covarianza è molto più costosa); da decidere quando la pipeline è completa. Le misure vere vanno ripetute ≥ 5 volte con warm-up.
+- **Esperimento numerico (traccia, punto 4)**: `build/stats_precision <matrice> <cartella>` + `scripts/precision_stats.py`.
+  - Implementazione: `stats_two_pass_seq<T, Acc>` e `stats_welford_seq<T, Acc>` sono template su tipo dei dati `T` e tipo degli accumulatori `Acc`; istanziati per (double, double), (float, float), (float, double). La matrice `float` è una copia arrotondata dei dati double (`to_float`), creata fuori dalla misura.
+  - Welford riga per riga: tutte le colonne hanno visto lo stesso numero di valori → **una divisione per riga** (`1/(i+1)`) e poi solo moltiplicazioni, invece di una divisione per elemento.
+  - Riferimento "esatto": due passate in `numpy.longdouble` (80 bit, ~19 cifre) sui dati double.
+  - Risultati (10⁶ × 100, errori relativi rispetto al riferimento):
+
+    | variante (dati / accumulatori) | col. 1 media | col. 1 std | col. 1 std (valore) | altre col. media (max) | altre col. std (max) | tempo (1 run) |
+    |---|---|---|---|---|---|---|
+    | due passate double/double | 8,6e-15 | 4,1e-13 | 1,000439 | 8,4e-14 | 3,4e-14 | 0,11 s |
+    | Welford double/double | 1,9e-14 | 3,0e-11 | 1,000439 | 6,3e-14 | 2,0e-12 | 0,13 s |
+    | due passate float/float | 5,2e-3 | 5,1e+5 | 512 197 | 1,2e-2 | 4,3e+2 | 0,07 s |
+    | Welford float/float | 2,7e-12 | 0,94 | 0,0645 | 4,5e-5 | 1,8e-3 | 0,04 s |
+    | due passate float/double | 2,6e-12 | 0,94 | 0,0645 | 6,8e-11 | 1,5e-6 | 0,07 s |
+    | Welford float/double | 7,7e-12 | 0,94 | 0,0645 | 6,8e-11 | 1,5e-6 | 0,11 s |
+
+  - Interpretazione:
+    - **In double** entrambi i metodi sono precisi (12-16 cifre corrette); le due passate sono leggermente più precise di Welford sulla colonna difficile (4·10⁻¹³ vs 3·10⁻¹¹).
+    - **Accumulatori float + due passate = disastro**: la somma di 10⁶ valori in float cresce fino a numeri grandi, a cui i nuovi valori piccoli non si "attaccano" più (~7 cifre) → media sbagliata dello 0,5 % sulla colonna 1 → scarti enormi → std 512 197 invece di 1. Anche le altre colonne hanno std sbagliate fino a 430 volte.
+    - **Welford in float** è molto più robusto delle due passate in float (aggiorna la media con piccole correzioni invece di accumulare una somma enorme): errore sulle std normali 1,8·10⁻³ invece di 4·10²; ma resta ~1000 volte peggio degli accumulatori double.
+    - **Dati salvati in float**: la colonna 1 perde l'informazione *prima* di qualsiasi calcolo. Intorno a 10⁸ i float consecutivi distano 8, quindi oscillazioni di ±1 vengono arrotondate a pochi valori (99 999 992, 100 000 000, 100 000 008): la std "esatta" dei dati arrotondati è 0,0645 invece di 1. Nessun algoritmo può recuperarla → distinguere **precisione di memorizzazione** (tipo dei dati) da **precisione di accumulo** (tipo degli accumulatori).
+    - **float/double** (dati float, accumulatori double) è il compromesso classico: dimezza i byte letti dalla memoria e dà ~6 cifre corrette sulle colonne normali (limite della memorizzazione in float).
+    - Tempi (indicativi, 1 run): il float è più veloce perché legge metà dei byte (400 MB invece di 800) → coerente con uno stadio limitato dalla banda di memoria. Welford in double è leggermente più lento delle due passate pur leggendo i dati una volta sola: più operazioni per elemento e dipendenza tra aggiornamento della media e di M2.
+  - **[deciso]** la pipeline resta in **double** con due passate: la colonna 1 mostra che il float non è adatto a sensori con valore grande e variazioni piccole (situazione reale in telemetria).
+  - **[da fare]** ripetere i tempi con la metodologia corretta (≥ 5 run, warm-up) e controllare se i cicli sono vettorizzati (`-fopt-info-vec`).
+- **Processo**: proposti tre metodi (formula veloce, due passate, Welford). Chiarito che il confronto principale del progetto è seriale vs parallelo (tempi), mentre la traccia aggiunge al punto 4 un confronto di **precisione** (due passate vs Welford, float vs double). Scelta: coprire tutto ciò che la traccia richiede; la formula veloce `E[x²] − E[x]²` non è richiesta e non viene implementata nel C++ (resta come motivazione, con il risultato NumPy già annotato nella sezione Dati sintetici).
+
 ## Experimental setup
 
 ### Hardware
