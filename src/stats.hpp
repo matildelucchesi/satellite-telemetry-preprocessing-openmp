@@ -23,6 +23,13 @@ struct ColumnStats {
 template <typename T, typename Acc = T>
 ColumnStats stats_two_pass_seq(const MatrixT<T>& X);
 
+// Corrected two-pass (method used by the pipeline): pass 2 also sums c = sum of (x - mean),
+// the leftover rounding error of the mean, and corrects mean and variance with it:
+//   mean += c / N;   var = (sum of (x - mean)^2 - c^2 / N) / N
+// Cost: one extra addition per element.
+template <typename T, typename Acc = T>
+ColumnStats stats_two_pass_corrected_seq(const MatrixT<T>& X);
+
 // Welford's one-pass algorithm; the matrix is scanned row by row.
 //   after row i (n = i + 1 values seen):
 //     delta = x - mean;  mean += delta / n;  M2 += delta * (x - mean)

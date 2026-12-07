@@ -10,16 +10,20 @@ std::vector<double> to_double(const std::vector<Acc>& v) {
     return std::vector<double>(v.begin(), v.end());
 }
 
-}  // namespace
-
-template <typename T, typename Acc>
-ColumnStats stats_two_pass_seq(const MatrixT<T>& X) {
+// Two-pass statistics. With Corrected = true, pass 2 also accumulates c = sum of (x - mean),
+// which would be exactly 0 if the mean were exact: what is left is the rounding error of the
+// mean, used to correct both the mean and the variance (Chan, Golub, LeVeque, 1983):
+//     mean_corrected = mean + c / N
+//     var            = (sum of (x - mean)^2  -  c^2 / N) / N
+template <typename T, typename Acc, bool Corrected>
+ColumnStats two_pass_impl(const MatrixT<T>& X) {
     const std::size_t N = X.rows;
     const std::size_t D = X.cols;
     const T* __restrict x = X.data.get();
 
     std::vector<Acc> sum(D, Acc(0));
     std::vector<Acc> sq(D, Acc(0));
+    std::vector<Acc> corr(D, Acc(0));   // used only when Corrected
     // start min and max from the first row, so no special "infinity" values are needed
     std::vector<T> mn(x, x + D);
     std::vector<T> mx(x, x + D);
@@ -43,21 +47,43 @@ ColumnStats stats_two_pass_seq(const MatrixT<T>& X) {
         s[j] *= inv_n;   // now sum holds the means
     }
 
-    // pass 2: sum of squared distances from the mean
-    const Acc* __restrict mean = sum.data();
+    // pass 2: sum of squared distances from the mean (and, if corrected, of the distances)
+    Acc* __restrict mean = sum.data();
     Acc* __restrict q = sq.data();
+    Acc* __restrict c = corr.data();
     for (std::size_t i = 0; i < N; ++i) {
         const T* __restrict row = x + i * D;
         for (std::size_t j = 0; j < D; ++j) {
             const Acc d = Acc(row[j]) - mean[j];
             q[j] += d * d;
+            if constexpr (Corrected) {   // decided at compile time: no test in the loop
+                c[j] += d;
+            }
         }
     }
     for (std::size_t j = 0; j < D; ++j) {
-        q[j] = std::sqrt(q[j] * inv_n);   // now sq holds the standard deviations
+        Acc ss = q[j];
+        if constexpr (Corrected) {
+            ss -= c[j] * c[j] * inv_n;
+            ss = ss > Acc(0) ? ss : Acc(0);   // guard against a tiny negative from rounding
+            mean[j] += c[j] * inv_n;
+        }
+        q[j] = std::sqrt(ss * inv_n);   // now sq holds the standard deviations
     }
 
     return {to_double(sum), to_double(sq), to_double(mn), to_double(mx)};
+}
+
+}  // namespace
+
+template <typename T, typename Acc>
+ColumnStats stats_two_pass_seq(const MatrixT<T>& X) {
+    return two_pass_impl<T, Acc, false>(X);
+}
+
+template <typename T, typename Acc>
+ColumnStats stats_two_pass_corrected_seq(const MatrixT<T>& X) {
+    return two_pass_impl<T, Acc, true>(X);
 }
 
 template <typename T, typename Acc>
@@ -102,6 +128,9 @@ ColumnStats stats_welford_seq(const MatrixT<T>& X) {
 template ColumnStats stats_two_pass_seq<double, double>(const MatrixT<double>&);
 template ColumnStats stats_two_pass_seq<float, float>(const MatrixT<float>&);
 template ColumnStats stats_two_pass_seq<float, double>(const MatrixT<float>&);
+template ColumnStats stats_two_pass_corrected_seq<double, double>(const MatrixT<double>&);
+template ColumnStats stats_two_pass_corrected_seq<float, float>(const MatrixT<float>&);
+template ColumnStats stats_two_pass_corrected_seq<float, double>(const MatrixT<float>&);
 template ColumnStats stats_welford_seq<double, double>(const MatrixT<double>&);
 template ColumnStats stats_welford_seq<float, float>(const MatrixT<float>&);
 template ColumnStats stats_welford_seq<float, double>(const MatrixT<float>&);

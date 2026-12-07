@@ -15,10 +15,13 @@ from matrix_io import read_matrix
 
 VARIANTS = [
     "two_pass_double",
+    "two_pass_corr_double",
     "welford_double",
     "two_pass_float",
+    "two_pass_corr_float",
     "welford_float",
     "two_pass_float_dacc",
+    "two_pass_corr_float_dacc",
     "welford_float_dacc",
 ]
 CONSTANT_COL, HUGE_COL = 0, 1
@@ -62,16 +65,16 @@ def main():
     print(f"column {HUGE_COL} rounded to float, exact stats: mean {float(f_mean[0]):.4f}, "
           f"std {float(f_std[0]):.6f}\n")
 
-    header = (f"{'variant':22s} {'col1 mean':>10s} {'col1 std':>10s} {'col1 std':>12s} "
+    header = (f"{'variant':25s} {'col1 mean':>10s} {'col1 std':>10s} {'col1 std':>12s} "
               f"{'col0 std':>9s} {'others mean':>12s} {'others std':>11s}")
     print(header)
-    print(f"{'':22s} {'rel err':>10s} {'rel err':>10s} {'value':>12s} {'abs err':>9s} "
+    print(f"{'':25s} {'rel err':>10s} {'rel err':>10s} {'value':>12s} {'abs err':>9s} "
           f"{'max rel err':>12s} {'max rel err':>11s}")
     for name in VARIANTS:
         mean, std, _, _ = read_matrix(results_dir / f"{name}.bin")
         e_mean = rel_err(mean, ref_mean)
         e_std = rel_err(std, ref_std)
-        print(f"{name:22s} {float(e_mean[HUGE_COL]):10.1e} {float(e_std[HUGE_COL]):10.1e} "
+        print(f"{name:25s} {float(e_mean[HUGE_COL]):10.1e} {float(e_std[HUGE_COL]):10.1e} "
               f"{std[HUGE_COL]:12.6f} {float(e_std[CONSTANT_COL]):9.1e} "
               f"{float(e_mean[others].max()):12.1e} {float(e_std[others].max()):11.1e}")
 

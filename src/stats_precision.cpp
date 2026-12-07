@@ -1,4 +1,5 @@
-// Numerical experiment for stage 1 (track point 4): two-pass vs Welford, float vs double.
+// Numerical experiment for stage 1 (track point 4): two-pass (plain and corrected) vs Welford,
+// float vs double.
 // Runs every variant on the same matrix, prints the compute time, and saves each result
 // (4 x D: mean, std, min, max) as <out dir>/<variant>.bin for scripts/precision_stats.py.
 //
@@ -55,6 +56,9 @@ int main(int argc, char** argv) {
         run("two_pass_double", [&] { return stats_two_pass_seq<double, double>(X); }, out_dir);
         run("two_pass_float", [&] { return stats_two_pass_seq<float, float>(Xf); }, out_dir);
         run("two_pass_float_dacc", [&] { return stats_two_pass_seq<float, double>(Xf); }, out_dir);
+        run("two_pass_corr_double", [&] { return stats_two_pass_corrected_seq<double, double>(X); }, out_dir);
+        run("two_pass_corr_float", [&] { return stats_two_pass_corrected_seq<float, float>(Xf); }, out_dir);
+        run("two_pass_corr_float_dacc", [&] { return stats_two_pass_corrected_seq<float, double>(Xf); }, out_dir);
         run("welford_double", [&] { return stats_welford_seq<double, double>(X); }, out_dir);
         run("welford_float", [&] { return stats_welford_seq<float, float>(Xf); }, out_dir);
         run("welford_float_dacc", [&] { return stats_welford_seq<float, double>(Xf); }, out_dir);

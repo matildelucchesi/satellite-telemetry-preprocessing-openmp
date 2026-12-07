@@ -20,11 +20,11 @@ int main(int argc, char** argv) {
         const Matrix X = load_matrix(argv[1]);   // I/O: outside the timed region
 
         const auto t0 = std::chrono::steady_clock::now();
-        const ColumnStats s = stats_two_pass_seq(X);
+        const ColumnStats s = stats_two_pass_corrected_seq(X);
         const auto t1 = std::chrono::steady_clock::now();
         const double seconds = std::chrono::duration<double>(t1 - t0).count();
 
-        std::printf("N=%zu D=%zu  stats_two_pass_seq: %.4f s\n", X.rows, X.cols, seconds);
+        std::printf("N=%zu D=%zu  stats_two_pass_corrected_seq: %.4f s\n", X.rows, X.cols, seconds);
 
         if (argc == 3) {
             const std::size_t D = X.cols;
