@@ -124,6 +124,74 @@ ColumnStats stats_welford_seq(const MatrixT<T>& X) {
     return {to_double(mean), to_double(m2), to_double(mn), to_double(mx)};
 }
 
+ColumnStats stats_two_pass_corrected_par(const Matrix& X) {
+    const std::size_t N = X.rows;
+    const std::size_t D = X.cols;
+    const double* __restrict x = X.data.get();
+
+    std::vector<double> sum(D, 0.0);
+    std::vector<double> sq(D, 0.0);
+    std::vector<double> corr(D, 0.0);
+    std::vector<double> mn(x, x + D);
+    std::vector<double> mx(x, x + D);
+
+    // plain pointers: the OpenMP array-section syntax s[:D] needs a pointer, not a vector
+    double* s = sum.data();
+    double* lo = mn.data();
+    double* hi = mx.data();
+    double* q = sq.data();
+    double* c = corr.data();
+    const double inv_n = 1.0 / double(N);
+
+    // one parallel region for both passes: threads are created once
+    #pragma omp parallel
+    {
+        // pass 1: each thread gets a share of the rows and private copies of s, lo, hi
+        // (initialised to 0, +inf, -inf); they are combined into the shared arrays at the end
+        #pragma omp for schedule(runtime) reduction(+ : s[:D]) reduction(min : lo[:D]) reduction(max : hi[:D])
+        for (std::size_t i = 0; i < N; ++i) {
+            const double* __restrict row = x + i * D;
+            #pragma omp simd
+            for (std::size_t j = 0; j < D; ++j) {
+                const double v = row[j];
+                s[j] += v;
+                lo[j] = v < lo[j] ? v : lo[j];
+                hi[j] = v > hi[j] ? v : hi[j];
+            }
+        }
+        // implicit barrier: all sums are combined before anyone computes the means
+
+        // D values only: one thread does it, the others wait at the end of single
+        #pragma omp single
+        for (std::size_t j = 0; j < D; ++j) {
+            s[j] *= inv_n;   // now sum holds the means
+        }
+
+        // pass 2: squared distances and distances from the mean
+        const double* mean = s;
+        #pragma omp for schedule(runtime) reduction(+ : q[:D], c[:D])
+        for (std::size_t i = 0; i < N; ++i) {
+            const double* __restrict row = x + i * D;
+            #pragma omp simd
+            for (std::size_t j = 0; j < D; ++j) {
+                const double d = row[j] - mean[j];
+                q[j] += d * d;
+                c[j] += d;
+            }
+        }
+    }
+
+    // correction: D values, sequential
+    for (std::size_t j = 0; j < D; ++j) {
+        double ss = q[j] - c[j] * c[j] * inv_n;
+        ss = ss > 0.0 ? ss : 0.0;
+        s[j] += c[j] * inv_n;
+        q[j] = std::sqrt(ss * inv_n);
+    }
+
+    return {sum, sq, mn, mx};
+}
+
 // Explicit instantiations: the only combinations used by the programs.
 template ColumnStats stats_two_pass_seq<double, double>(const MatrixT<double>&);
 template ColumnStats stats_two_pass_seq<float, float>(const MatrixT<float>&);

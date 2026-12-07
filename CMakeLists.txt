@@ -17,6 +17,7 @@ find_package(OpenMP REQUIRED)
 add_library(matrix STATIC src/matrix.cpp src/stats.cpp src/normalize.cpp src/covariance.cpp src/pca.cpp)
 target_include_directories(matrix PUBLIC src)
 target_compile_options(matrix PUBLIC -Wall -Wextra -march=native)
+target_link_libraries(matrix PUBLIC OpenMP::OpenMP_CXX)
 
 # Check that C++ reads the matrix file exactly as NumPy does
 add_executable(check_load src/check_load.cpp)

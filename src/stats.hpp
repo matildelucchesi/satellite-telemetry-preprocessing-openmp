@@ -36,3 +36,14 @@ ColumnStats stats_two_pass_corrected_seq(const MatrixT<T>& X);
 //   std = sqrt(M2 / N)
 template <typename T, typename Acc = T>
 ColumnStats stats_welford_seq(const MatrixT<T>& X);
+
+// ---------------------------------------------------------------------------------------------
+// Parallel versions (OpenMP + SIMD), double data and double accumulators only.
+
+// Parallel corrected two-pass, same formulas as stats_two_pass_corrected_seq.
+// Rows are split among threads (omp for, schedule(runtime) -> chosen with OMP_SCHEDULE);
+// columns are processed with SIMD instructions inside each row.
+// Per-column sums, min and max are OpenMP array reductions: every thread accumulates its rows
+// into private copies of the D-element arrays, the runtime combines the copies at the end.
+// The summation order differs from the sequential one, so results can differ in the last digits.
+ColumnStats stats_two_pass_corrected_par(const Matrix& X);

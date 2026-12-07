@@ -263,6 +263,42 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 - **Nota sulla cache**: con D = 500 il triangolo di C occupa ~1 MB, non sta più in L1 (48 KB) ed è al limite della L2 di un P-core → le prestazioni della covarianza a blocchi scendono da ~30 GFLOP/s (D = 400) a ~22. **[da fare]** riprovare il tiling di C (scartato a D = 100, vedi D5): con D = 500 potrebbe servire.
 - Dichiarare nella relazione che D = 500 è una scelta per il requisito dei tempi (i dati ESA hanno 76 canali); i risultati ESA saranno presentati a parte.
 
+### P1 – Stadio 1 parallelo: statistiche con riduzioni su array **[deciso]**
+- Funzione `stats_two_pass_corrected_par` (`src/stats.cpp`): stesse formule della sequenziale corretta, solo double.
+- **Strategia**:
+  - una sola regione `omp parallel` per le due passate (i thread si creano una volta);
+  - passata 1: `omp for schedule(runtime)` sulle **righe** + `reduction(+ : s[:D]) reduction(min : lo[:D]) reduction(max : hi[:D])`: ogni thread ha copie private degli array di D elementi (inizializzate a 0, +∞, −∞), il runtime le combina alla fine del ciclo → niente race, niente `critical` nel ciclo;
+  - ciclo interno sulle colonne con `omp simd` (report gcc: vettorizzato a 32 byte = 4 double AVX2);
+  - barriera implicita a fine `omp for` → poi `omp single` divide per N (D valori soli, inutile dividerli tra thread);
+  - passata 2: stessa struttura con `reduction(+ : q[:D], c[:D])`; correzione finale sequenziale (D valori).
+- **Correttezza**: differenza relativa massima seq/par ~3–5·10⁻¹⁴ (l'ordine delle somme cambia: ogni thread somma un blocco di righe, poi si sommano i blocchi) → arrotondamento, non errore. Con 1 thread differenza esattamente 0. `validate_stats.py` sui risultati paralleli: superato.
+- **ThreadSanitizer + Archer** (regola del corso), build separata `build-tsan/` con clang++ `-fsanitize=thread -g -O1`, matrice 20 000 × 100, 4 thread:
+  - prima prova: 1 avviso dentro `pthread_mutex_lock` di `libomp` = **falso positivo** del runtime OpenMP non instrumentato (Archer stesso suggerisce `TSAN_OPTIONS=ignore_noninstrumented_modules=1`);
+  - con quell'opzione: **0 avvisi**;
+  - controllo che lo strumento funzioni: un programma con `s += i` in `parallel for` senza `reduction` viene segnalato come data race; verificato anche che le funzioni parallele del nostro codice contengono le chiamate di instrumentazione `__tsan_*`.
+  - Comando:
+    ```
+    TSAN_OPTIONS=ignore_noninstrumented_modules=1 OMP_TOOL_LIBRARIES=/usr/lib/llvm-21/lib/libarcher.so \
+    OMP_NUM_THREADS=4 ./build-tsan/stats data/synthetic_tsan.bin
+    ```
+  - I tempi sotto TSan non hanno significato (instrumentazione) e non vanno riportati.
+- **Scoperta: schedule di default con `schedule(runtime)`**: se `OMP_SCHEDULE` non è impostata, libgomp (gcc) usa **`dynamic,1`** (stampato: schedule=2, chunk=1) → 1 riga per volta presa da una coda condivisa: speedup 1,3–1,5 invece di 4,4 (8 thread, 10⁶ × 100). **[deciso]** impostare sempre `OMP_SCHEDULE` esplicitamente negli esperimenti. Da usare nella relazione come esempio di overhead di scheduling (chunk troppo piccolo).
+- **Strumento di misura**: `src/timing.hpp` → `time_runs(f, warmup=2, runs=5)`: 2 esecuzioni di riscaldamento scartate, 5 misurate con `steady_clock`, mediana/media/dev. std (campionaria)/min/max. Il programma `stats` misura sequenziale e parallelo nella stessa esecuzione e stampa speedup (sulle mediane) e differenza massima.
+- **Prima misura** (`OMP_SCHEDULE=static`, mediane, sequenziale ≈ 0,09–0,13 s per 10⁶ × 100 e ≈ 0,45–0,50 s per 10⁶ × 500):
+
+  | thread | 10⁶ × 100 parallelo | speedup | 10⁶ × 500 parallelo | speedup |
+  |---|---|---|---|---|
+  | 1 | 0,085 s | 1,06 | 0,55 s | 0,87 |
+  | 2 | 0,053 s | 2,4 | 0,22 s | 2,2 |
+  | 4 | 0,036 s | 3,3 | 0,17 s | 2,7 |
+  | 8 | 0,029 s | 3,6 | 0,126 s | 4,0 |
+  | 16 | 0,045 s | 2,4 | 0,144 s | 3,2 |
+
+  - **[ipotesi]** lo speedup si ferma a ~4: lo stadio è **limitato dalla banda di memoria**. Con 8 thread su 10⁶ × 500: 2 passate × 4 GB in 0,126 s ≈ **63 GB/s**, vicino alla banda teorica di una DDR5 a due canali (da verificare: tipo di RAM e STREAM). Il sequenziale legge ~17 GB/s: un solo core non satura la memoria, qualche thread sì, poi aggiungere thread non serve.
+  - **[ipotesi]** con 16 thread peggiora: hyperthreading (due thread sullo stesso core non aumentano la banda) + E-core più lenti con `static` (squilibrio) + più copie private da combinare.
+  - Speedup con 2 thread > 2 su 10⁶ × 100: misure rumorose (dev. std del sequenziale fino a 0,026 s, WSL + altre applicazioni). **[da fare]** misure finali con macchina scarica, alimentatore collegato, più ripetizioni; salvarle in CSV in `results/`.
+- **[da fare]** varianti da confrontare (richieste dalla traccia): somme parziali per thread scritte a mano (+ combinazione con `critical` / `atomic`), con e senza padding (`alignas(64)`) per il false sharing; layout per colonne; schedule static/dynamic/guided con chunk diversi; build senza SIMD (`-fno-tree-vectorize`).
+
 ## Experimental setup
 
 ### Hardware
