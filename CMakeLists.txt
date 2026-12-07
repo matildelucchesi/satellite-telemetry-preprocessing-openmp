@@ -14,7 +14,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 find_package(OpenMP REQUIRED)
 
 # Common code: matrix storage, file I/O, pipeline stages
-add_library(matrix STATIC src/matrix.cpp src/stats.cpp src/normalize.cpp src/covariance.cpp src/pca.cpp)
+add_library(matrix STATIC src/matrix.cpp src/stats.cpp src/normalize.cpp src/covariance.cpp src/pca.cpp src/column_sums.cpp)
 target_include_directories(matrix PUBLIC src)
 target_compile_options(matrix PUBLIC -Wall -Wextra -march=native)
 target_link_libraries(matrix PUBLIC OpenMP::OpenMP_CXX)
@@ -42,3 +42,7 @@ target_link_libraries(covariance PRIVATE matrix)
 # Stages 3b-3c and whole sequential pipeline: power iteration, PCA projection
 add_executable(pca src/pca_main.cpp)
 target_link_libraries(pca PRIVATE matrix)
+
+# Parallel experiment: reduction strategies (reduction, critical, atomic, false sharing)
+add_executable(reduction_variants src/reduction_variants_main.cpp)
+target_link_libraries(reduction_variants PRIVATE matrix)

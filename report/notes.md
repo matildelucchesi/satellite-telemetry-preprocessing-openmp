@@ -299,6 +299,54 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Speedup con 2 thread > 2 su 10⁶ × 100: misure rumorose (dev. std del sequenziale fino a 0,026 s, WSL + altre applicazioni). **[da fare]** misure finali con macchina scarica, alimentatore collegato, più ripetizioni; salvarle in CSV in `results/`.
 - **[da fare]** varianti da confrontare (richieste dalla traccia): somme parziali per thread scritte a mano (+ combinazione con `critical` / `atomic`), con e senza padding (`alignas(64)`) per il false sharing; layout per colonne; schedule static/dynamic/guided con chunk diversi; build senza SIMD (`-fno-tree-vectorize`).
 
+### P2 – Strategie di riduzione e false sharing (somma per colonna) **[deciso]**
+- **Perché**: la traccia chiede "critical vs atomic vs reduction", "riduzioni su array vs somme parziali per thread" e false sharing con padding/`alignas`. Per confrontare solo il modo in cui i thread uniscono i risultati, si isola il kernel della passata 1: somma per colonna `out[j] = Σ_i X(i, j)` (min e max seguono lo stesso schema, ma OpenMP non ha un `atomic` min/max semplice → confronto sulle somme).
+- **Codice**: `src/column_sums.hpp/.cpp` (varianti), `src/reduction_variants_main.cpp` (programma `reduction_variants <matrice> [csv] [varianti...]`), `scripts/run_reduction_variants.sh` (1, 2, 4, 8, 16 thread, `OMP_SCHEDULE=static`, CSV in `results/`).
+- **Varianti**:
+  1. `reduction`: `reduction(+ : out[:D])` (copie private gestite dal runtime);
+  2. `local_critical`: array locale per thread (dichiarato dentro la regione parallela) + unione in `critical`;
+  3. `local_atomic`: array locale + unione con un `atomic` per elemento;
+  4. `atomic_every`: `atomic` su ogni addizione del ciclo principale (lenta apposta: N·D operazioni atomiche su D valori condivisi);
+  5. `shared_interleaved`: somme parziali in un array condiviso `partial[j·T + t]` → accumulatori di thread diversi nella stessa linea di cache (false sharing massimo);
+  6. `shared_packed`: `partial[t·D + j]`, blocchi attaccati → condivisa solo la linea al confine tra due blocchi (D = 100 → 800 B = 12,5 linee);
+  7. `shared_padded`: blocchi di S = D arrotondato a multiplo di 8 double (64 B), array allineato a 64 B → nessuna linea condivisa.
+- **Correttezza**: tutte le varianti uguali al sequenziale entro 1,1·10⁻¹³ (relativa). **ThreadSanitizer + Archer**: 0 avvisi su tutte (4 thread, 20 000 × 100). Nota: `atomic_every` non ha race (è corretta, solo lenta); `shared_*` non ha race perché ogni thread scrive solo nei suoi elementi — il false sharing è un problema di **prestazioni**, non di correttezza, e TSan non lo vede.
+- **Risultati** (mediane in secondi, 5 esecuzioni + 2 di warm-up, static; `results/reduction_variants_d100.csv`, `results/reduction_variants_d500.csv`):
+
+  10⁶ × 100:
+
+  | variante | 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | seq | 0,067 | | | | |
+  | reduction | 0,070 | 0,049 | 0,028 | 0,016 | 0,032 |
+  | local_critical | 0,061 | 0,045 | 0,017 | 0,016 | 0,030 |
+  | local_atomic | 0,077 | 0,035 | 0,029 | 0,016 | 0,024 |
+  | atomic_every | 0,62 | 1,85 | 1,79 | 1,41 | 1,50 |
+  | shared_interleaved | 0,073 | 0,24 | 0,52 | 0,58 | 0,36 |
+  | shared_packed | 0,062 | 0,030 | 0,020 | 0,016 | 0,021 |
+  | shared_padded | 0,073 | 0,031 | 0,019 | 0,016 | 0,020 |
+
+  10⁶ × 500 (senza `atomic_every`, troppo lenta):
+
+  | variante | 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | seq | 0,32 | | | | |
+  | reduction | 0,32 | 0,108 | 0,083 | 0,072 | 0,075 |
+  | local_critical | 0,25 | 0,124 | 0,084 | 0,071 | 0,073 |
+  | local_atomic | 0,31 | 0,140 | 0,090 | 0,074 | 0,076 |
+  | shared_interleaved | 0,28 | 0,46 | 1,64 | 2,05 | 1,10 |
+  | shared_packed | 0,31 | 0,131 | 0,084 | 0,073 | 0,082 |
+  | shared_padded | 0,33 | 0,121 | 0,105 | 0,073 | 0,079 |
+
+- **Interpretazione**:
+  - `reduction`, `local_critical`, `local_atomic` **equivalenti**: l'unione costa T·D addizioni (al massimo 16 × 500 = 8000), nulla rispetto alle N·D = 5·10⁸ del ciclo → `critical` vs `atomic` non conta **se** si sincronizza una volta per thread. La `reduction` di OpenMP fa la stessa cosa in modo automatico → scelta per il codice finale (più semplice, stesso tempo).
+  - Tutte si fermano a ~4,5× (d500: 0,072 s → una passata da 4 GB a ~55 GB/s): limite della **banda di memoria**, coerente con P1.
+  - `atomic_every`: con 1 thread 9× più lenta del sequenziale (ogni `atomic` su double = ciclo compare-and-swap, niente SIMD); con 2 thread ancora 3× peggio (i thread si contendono le stesse linee di cache, che "rimbalzano" tra i core) → **sincronizzare dentro il ciclo caldo è da evitare**.
+  - `shared_interleaved`: con 1 thread va come le altre (stesso lavoro), con più thread diventa **8–28× più lenta** di `shared_padded` pur facendo le stesse operazioni → è il costo del **false sharing**: ogni scrittura invalida la linea nella cache degli altri core (protocollo di coerenza MESI).
+  - `shared_packed` vs `shared_padded`: **differenza trascurabile** (entro il rumore). Ogni thread ha D valori contigui: condivide con il vicino solo 1 linea su ~13 (D = 100) o ~63 (D = 500) → il false sharing al confine pesa poco. Il padding serve davvero quando i dati per thread sono piccoli (pochi valori → tutta la linea condivisa), come in `interleaved`.
+  - 16 thread spesso peggio di 8: hyperthreading ed E-core non aggiungono banda (vedi P1).
+- **[da fare]** grafico delle due tabelle (tempo vs thread, scala log) per la relazione; ripetere a macchina scarica.
+
 ## Experimental setup
 
 ### Hardware

@@ -47,6 +47,6 @@ TimingSummary time_runs(F&& f, int warmup = 2, int runs = 5) {
 }
 
 inline void print_timing(const char* name, const TimingSummary& t) {
-    std::printf("%-12s median %.4f s  mean %.4f s  std %.4f s  min %.4f s  max %.4f s  (%zu runs)\n",
+    std::printf("%-18s median %.4f s  mean %.4f s  std %.4f s  min %.4f s  max %.4f s  (%zu runs)\n",
                 name, t.median, t.mean, t.stddev, t.min, t.max, t.runs.size());
 }
