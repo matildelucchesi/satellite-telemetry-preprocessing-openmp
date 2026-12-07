@@ -29,3 +29,14 @@ PowerResult power_iteration_seq(const Matrix& C, double tol, int max_iter);
 
 // p[i] = sum_j Z[i][j] * v[j], for i = 0..N-1. out must have N elements.
 void project_seq(const Matrix& Z, const std::vector<double>& v, std::vector<double>& out);
+
+// Parallel versions (OpenMP + SIMD).
+// Power iteration: a single parallel region for all steps; in each step the matrix-vector
+// product, the norm (reduction) and the normalisation are omp for loops separated by their
+// implicit barriers. With D = 100-500 the work per step is tiny (D^2 multiply-adds), so the
+// barriers can cost as much as the work: little or no speedup is expected.
+PowerResult power_iteration_par(const Matrix& C, double tol, int max_iter);
+
+// Projection: rows of Z shared among threads (omp for schedule(runtime)); result identical to
+// the sequential version.
+void project_par(const Matrix& Z, const std::vector<double>& v, std::vector<double>& out);

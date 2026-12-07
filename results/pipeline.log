@@ -1,0 +1,120 @@
+N=1000000 D=100 threads=1
+sequential   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.086230 s  std 0.004726   14.9 %
+  zscore        0.074116 s  std 0.000908   12.8 %
+  covariance    0.379205 s  std 0.017331   65.6 %
+  power         0.000023 s  std 0.000001    0.0 %
+  projection    0.038792 s  std 0.003484    6.7 %
+  total         0.577671 s  std 0.024868
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+== threads 1
+N=1000000 D=100 threads=1
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.115598 s  std 0.008775   16.6 %
+  zscore        0.080684 s  std 0.009865   11.6 %
+  covariance    0.448061 s  std 0.007303   64.3 %
+  power         0.000039 s  std 0.000001    0.0 %
+  projection    0.045189 s  std 0.002679    6.5 %
+  total         0.696438 s  std 0.007134
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+== threads 2
+N=1000000 D=100 threads=2
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.051594 s  std 0.001265   14.6 %
+  zscore        0.051889 s  std 0.001206   14.6 %
+  covariance    0.226130 s  std 0.004215   63.8 %
+  power         0.000042 s  std 0.000007    0.0 %
+  projection    0.024057 s  std 0.000497    6.8 %
+  total         0.354553 s  std 0.005159
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+== threads 4
+N=1000000 D=100 threads=4
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.034644 s  std 0.002446   17.3 %
+  zscore        0.037716 s  std 0.012736   18.8 %
+  covariance    0.112261 s  std 0.006731   56.0 %
+  power         0.000053 s  std 0.000004    0.0 %
+  projection    0.015810 s  std 0.000156    7.9 %
+  total         0.200532 s  std 0.021522
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+== threads 8
+N=1000000 D=100 threads=8
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.030084 s  std 0.001170   19.2 %
+  zscore        0.031176 s  std 0.000596   19.9 %
+  covariance    0.079885 s  std 0.002624   51.0 %
+  power         0.000084 s  std 0.000009    0.1 %
+  projection    0.014830 s  std 0.000340    9.5 %
+  total         0.156609 s  std 0.003210
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+== threads 16
+N=1000000 D=100 threads=16
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.036018 s  std 0.007318   23.3 %
+  zscore        0.035520 s  std 0.008751   22.9 %
+  covariance    0.065480 s  std 0.002046   42.3 %
+  power         0.000151 s  std 0.003569    0.1 %
+  projection    0.017394 s  std 0.004034   11.2 %
+  total         0.154911 s  std 0.020088
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+results in results/pipeline_d100_tmp.csv
+N=1000000 D=500 threads=1
+sequential   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.451155 s  std 0.076132    4.1 %
+  zscore        0.414951 s  std 0.035468    3.8 %
+  covariance    9.869565 s  std 0.764241   90.5 %
+  power         0.000768 s  std 0.000185    0.0 %
+  projection    0.220710 s  std 0.017376    2.0 %
+  total        10.907944 s  std 0.734295
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== threads 1
+N=1000000 D=500 threads=1
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.417515 s  std 0.006851    3.6 %
+  zscore        0.412931 s  std 0.015091    3.6 %
+  covariance   10.519348 s  std 0.035282   90.7 %
+  power         0.000885 s  std 0.000079    0.0 %
+  projection    0.239921 s  std 0.010252    2.1 %
+  total        11.595040 s  std 0.038632
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== threads 2
+N=1000000 D=500 threads=2
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.223729 s  std 0.001987    3.7 %
+  zscore        0.262157 s  std 0.001984    4.4 %
+  covariance    5.395125 s  std 0.012979   89.8 %
+  power         0.000453 s  std 0.000116    0.0 %
+  projection    0.124606 s  std 0.001919    2.1 %
+  total         6.010358 s  std 0.015298
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== threads 4
+N=1000000 D=500 threads=4
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.158075 s  std 0.013389    5.4 %
+  zscore        0.187649 s  std 0.013785    6.4 %
+  covariance    2.496160 s  std 0.018256   85.3 %
+  power         0.000297 s  std 0.000005    0.0 %
+  projection    0.080507 s  std 0.003507    2.8 %
+  total         2.927454 s  std 0.024707
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== threads 8
+N=1000000 D=500 threads=8
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.141093 s  std 0.002160    6.2 %
+  zscore        0.150245 s  std 0.002353    6.6 %
+  covariance    1.927599 s  std 0.032328   84.1 %
+  power         0.000314 s  std 0.000012    0.0 %
+  projection    0.071857 s  std 0.001253    3.1 %
+  total         2.291354 s  std 0.033590
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== threads 16
+N=1000000 D=500 threads=16
+parallel   (median of 5 runs; % of total; speedup vs sequential)
+  statistics    0.136752 s  std 0.011174    6.5 %
+  zscore        0.155432 s  std 0.010441    7.4 %
+  covariance    1.749073 s  std 0.677010   82.9 %
+  power         0.000419 s  std 0.002341    0.0 %
+  projection    0.066463 s  std 0.008299    3.2 %
+  total         2.109326 s  std 0.702296
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+results in results/pipeline_d500_tmp.csv

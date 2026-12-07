@@ -422,6 +422,45 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 - **[deciso]** per la pipeline: **`par_reduction`** (o `par_critical`, stesso tempo) con `schedule(dynamic,8)` come valore consigliato di `OMP_SCHEDULE` per questo stadio. Si sceglie `reduction` per semplicità del codice; `critical` resta nel confronto.
 - **[da fare]** peak FLOPS teorico (P-core AVX2: 2 FMA/ciclo × 4 double × 2 = 16 FLOP/ciclo) e frequenze reali, per dire quanto siamo lontani dal picco (sequenziale 23 GFLOP/s); roofline con la banda di STREAM.
 
+### P5 – Stadi 3b-3c paralleli e pipeline completa **[deciso]**
+- **Prodotto scalare con SIMD in entrambe le versioni** (`dot` in `src/pca.cpp`, usato da mat-vec, quoziente di Rayleigh e proiezione):
+  - Scoperta dal report di vettorizzazione: nel ciclo `s += a[k] * b[k]` gcc vettorizza le moltiplicazioni ma deve fare le **somme in ordine**, una dopo l'altra (l'addizione in virgola mobile non è associativa; senza `-ffast-math` non può riordinarle).
+  - `#pragma omp simd reduction(+ : s)` dà il permesso: 4 somme parziali in un registro AVX2, unite alla fine.
+  - **[deciso]** usarlo anche nel **sequenziale**: il riferimento sequenziale deve essere il miglior codice a un thread (SIMD compreso), altrimenti lo speedup misurerebbe anche la vettorizzazione. Effetto: power iteration sequenziale a D = 500 da ~2,5 ms a ~0,8 ms; risultati diversi solo nelle ultime cifre (validazione ripetuta: superata).
+- **`power_iteration_par`**: **una sola regione parallela** per tutte le iterazioni; ogni thread esegue lo stesso ciclo sui passi; in ogni passo tre `omp for` (`schedule(static)`):
+  1. mat-vec `w = C v`, righe di C divise tra i thread (ogni `w[j]` ha un solo scrittore);
+  2. norma: `reduction(+ : norm_sq)` su una variabile condivisa;
+  3. normalizzazione e variazione `‖v_k − v_{k−1}‖`: `reduction(+ : change_sq)`.
+  - Le **barriere implicite** a fine `omp for` separano le fasi (w completo prima della norma, norma completa prima di dividere).
+  - Ogni thread legge gli stessi `norm_sq` e `change_sq` → **stessa decisione** di fermarsi in tutti i thread (se un thread uscisse dal ciclo e un altro no, il programma si bloccherebbe su una barriera).
+  - Le somme condivise vanno azzerate per il passo dopo, ma **solo quando tutti le hanno lette**: `omp barrier` esplicita, poi `omp single` che azzera (con la sua barriera implicita). Barriere per passo: 5.
+  - Caso C·v = 0: tutti i thread vedono la stessa norma nulla ed escono insieme; il flag è scritto in un `omp single` (scriverlo da tutti i thread sarebbe una race, anche se innocua) e l'eccezione è lanciata **fuori** dalla regione parallela (un'eccezione non può uscire da una regione OpenMP).
+  - Inizio, fissaggio del segno e quoziente di Rayleigh restano sequenziali (D valori).
+- **`project_par`**: `omp parallel for` sulle righe di Z, un `dot` per riga: nessuna sincronizzazione.
+- **Pipeline parallela** (`pca`, `src/pca_main.cpp`): stats corrette par → z-score par → covarianza `par_reduction` → power iteration par → proiezione par.
+  - **Schedule per stadio** impostato dal programma con `omp_set_schedule` (un'unica `OMP_SCHEDULE` non va bene per tutti): `static` per gli stadi limitati dalla memoria, `dynamic,8` per la covarianza (vedi P4).
+  - 1 esecuzione di warm-up (fa anche il first touch di Z) + 5 misurate, tempo per stadio (mediana, dev. std); `--seq`/`--par`, `--csv`, `--save`.
+- **Correttezza**: seq vs par: autovettore 9·10⁻¹⁵, λ₁ 10⁻¹³, proiezione 8·10⁻¹⁴. `validate_pca.py` sui risultati paralleli (10⁶ × 100 e 2·10⁵ × 500): superato. ThreadSanitizer + Archer sulla pipeline parallela: 0 avvisi.
+- **Risultati 10⁶ × 500** (mediane; `results/pipeline_d500.csv`):
+
+  | stadio | seq | 1 | 2 | 4 | 8 | 16 | speedup 16 |
+  |---|---|---|---|---|---|---|---|
+  | 1 statistiche | 0,451 | 0,418 | 0,224 | 0,158 | 0,141 | 0,137 | 3,3× |
+  | 2 z-score | 0,415 | 0,413 | 0,262 | 0,188 | 0,150 | 0,155 | 2,7× (8 thr: 2,8×) |
+  | 3a covarianza | 9,870 | 10,519 | 5,395 | 2,496 | 1,928 | 1,749 | **5,6×** |
+  | 3b power iteration | 0,0008 | 0,0009 | 0,0005 | 0,0003 | 0,0003 | 0,0004 | 1,8× (4 thr: 2,6×) |
+  | 3c proiezione | 0,221 | 0,240 | 0,125 | 0,081 | 0,072 | 0,067 | 3,3× |
+  | **totale** | **10,91** | 11,60 | 6,01 | 2,93 | 2,29 | **2,11** | **5,2×** |
+
+- **Risultati 10⁶ × 100** (`results/pipeline_d100.csv`): totale 0,578 s → 0,155 s (**3,7×**); covarianza 5,8×; power iteration **più lenta** in parallelo (0,15× con 16 thread: ~25 µs di lavoro contro 5 barriere per passo).
+- **Interpretazione**:
+  - La covarianza (90 % del sequenziale) scala di più → lo speedup totale (5,2×) è vicino al suo.
+  - **Amdahl**: con 16 thread gli stadi limitati dalla memoria (1, 2, 3c) pesano 0,36 s su 2,11 s = 17 % del tempo parallelo, contro l'8 % del sequenziale → diventano la parte che limita.
+  - Power iteration: con D = 100 l'overhead delle barriere supera il lavoro (peggiora); con D = 500 (250 000 FMA per passo) un piccolo guadagno fino a 4 thread. In ogni caso pesa < 0,05 % → irrilevante per il totale (Amdahl), come previsto in D6.
+  - 1 thread parallelo leggermente più lento del sequenziale (11,6 vs 10,9 s): overhead del runtime e copie private della riduzione.
+  - Il sequenziale "steady" (senza first touch) è **10,9 s**, contro i 14,1 s di D7 (che includeva il first touch di Z e il `dot` non vettorizzato) → requisito ≥ ~10 s ancora rispettato, ma di poco. **[da decidere]** se dichiarare il tempo con o senza first touch, o aumentare N (es. 1,2·10⁶) per avere margine.
+- **[da fare]** grafici (speedup per stadio vs thread, tempi impilati per stadio), misure finali a macchina scarica, weak scaling (extra), build senza SIMD (`-fno-tree-vectorize`), STREAM e roofline.
+
 ## Experimental setup
 
 ### Hardware
