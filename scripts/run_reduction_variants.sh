@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Reduction strategies experiment: run every column-sum variant with 1, 2, 4, 8, 16 threads
-# (static schedule) and collect the timings in one CSV file.
+# Reduction strategies experiment: every column-sum variant with 1, 2, 4, 8, 16 threads.
 #
 # Usage: scripts/run_reduction_variants.sh <matrix file> <csv file> [variant ...]
 set -euo pipefail
@@ -12,10 +11,4 @@ fi
 matrix=$1
 csv=$2
 shift 2
-
-rm -f "$csv"
-for t in 1 2 4 8 16; do
-    echo "== threads $t"
-    OMP_SCHEDULE=static OMP_NUM_THREADS=$t ./build/reduction_variants "$matrix" "$csv" "$@"
-done
-echo "results in $csv"
+"$(dirname "$0")/run_threads.sh" "$csv" ./build/reduction_variants "$matrix" "$csv" "$@"

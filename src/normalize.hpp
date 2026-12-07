@@ -13,3 +13,10 @@
 // Out-of-place: X is read, the result is written to out (same size, already allocated).
 void zscore_seq(const Matrix& X, const ColumnStats& s, Matrix& out);
 void minmax_seq(const Matrix& X, const ColumnStats& s, Matrix& out);
+
+// Parallel versions (OpenMP + SIMD): rows shared among threads (omp for schedule(runtime)),
+// columns of each row processed with SIMD instructions. Every output element is computed by
+// exactly the same operations as in the sequential version, only by a different thread, and no
+// partial results are combined: the output is bit-for-bit identical to the sequential one.
+void zscore_par(const Matrix& X, const ColumnStats& s, Matrix& out);
+void minmax_par(const Matrix& X, const ColumnStats& s, Matrix& out);

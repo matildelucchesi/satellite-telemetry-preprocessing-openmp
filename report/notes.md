@@ -182,7 +182,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - **Processo**: la colonna costante è nei dati sintetici per scelta nostra e non sappiamo se i dati ESA ne conterranno; scelta comunque di gestire sempre i casi particolari (un sensore spento o bloccato è plausibile in telemetria).
   - Test usato: std esattamente 0 (con le due passate una colonna costante dà 0 esatto). scikit-learn usa una soglia di tolleranza; **[da fare]** valutare una soglia sui dati ESA.
 - **Output in una seconda matrice** (out-of-place): l'input resta intatto, così dalla stessa matrice si calcolano z-score e min-max e il controllo è più semplice. Costo: memoria doppia (1,6 GB sui sintetici). **[da fare]** con i dati ESA (~9 GB) due matrici non stanno nei ~15 GiB: valutare una versione in-place.
-- Codice: `src/normalize.cpp` (`zscore_seq`, `minmax_seq`, un unico ciclo comune `out = (x − offset) · scale`, per righe, puntatori `__restrict`), programma `build/normalize <matrice> [prefisso]`, validazione `scripts/validate_normalize.py`.
+- Codice: `src/normalize.cpp` (`zscore_seq`, `minmax_seq`, un unico ciclo comune `out = (x − offset) · scale`, per righe, puntatori `__restrict`), programma `build/normalize <matrice> [--csv FILE] [--save PREFISSO]` (vedi P3), validazione `scripts/validate_normalize.py`.
 - **Validazione** contro scikit-learn (10⁶ × 100): tutte le verifiche superate; colonna costante = 0 esatto; nessun NaN; z-score con media 0 e std 1 (|std − 1| ≤ 4·10⁻¹³); min-max con min 0 e max 1.
   - **Tolleranza dipendente dal condizionamento**: un errore relativo ε nell'offset (media o min) diventa un errore assoluto ≈ ε · |offset| / ampiezza nel risultato. Per la colonna 1 il fattore è |media|/std ≈ 10⁸, quindi differenze di 10⁻⁸–10⁻⁶ sono attese. Tolleranza per colonna: 10⁻¹² + 10⁻¹³ · fattore.
   - Colonna 1, confronto con un riferimento in `longdouble`: **min-max del C++ esatto (10⁻¹⁶)**, scikit-learn sbaglia di 1,8·10⁻⁹ (calcola `x·scale + min_`, con cancellazione); **z-score del C++ sbaglia di 8,6·10⁻⁷**, scikit-learn di 4·10⁻⁹. Causa: la media del C++ ha errore relativo 8,6·10⁻¹⁵ (somma sequenziale di 10⁶ valori ~10⁸, totale ~10¹⁴), mentre NumPy usa la somma a coppie (pairwise), più precisa; l'errore è amplificato di 10⁸.
@@ -301,7 +301,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 
 ### P2 – Strategie di riduzione e false sharing (somma per colonna) **[deciso]**
 - **Perché**: la traccia chiede "critical vs atomic vs reduction", "riduzioni su array vs somme parziali per thread" e false sharing con padding/`alignas`. Per confrontare solo il modo in cui i thread uniscono i risultati, si isola il kernel della passata 1: somma per colonna `out[j] = Σ_i X(i, j)` (min e max seguono lo stesso schema, ma OpenMP non ha un `atomic` min/max semplice → confronto sulle somme).
-- **Codice**: `src/column_sums.hpp/.cpp` (varianti), `src/reduction_variants_main.cpp` (programma `reduction_variants <matrice> [csv] [varianti...]`), `scripts/run_reduction_variants.sh` (1, 2, 4, 8, 16 thread, `OMP_SCHEDULE=static`, CSV in `results/`).
+- **Codice**: `src/column_sums.hpp/.cpp` (varianti), `src/reduction_variants_main.cpp` (programma `reduction_variants <matrice> [csv] [varianti...]`), `scripts/run_reduction_variants.sh` (usa `scripts/run_threads.sh`; 1, 2, 4, 8, 16 thread, `OMP_SCHEDULE=static`, CSV in `results/`).
 - **Varianti**:
   1. `reduction`: `reduction(+ : out[:D])` (copie private gestite dal runtime);
   2. `local_critical`: array locale per thread (dichiarato dentro la regione parallela) + unione in `critical`;
@@ -346,6 +346,31 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - `shared_packed` vs `shared_padded`: **differenza trascurabile** (entro il rumore). Ogni thread ha D valori contigui: condivide con il vicino solo 1 linea su ~13 (D = 100) o ~63 (D = 500) → il false sharing al confine pesa poco. Il padding serve davvero quando i dati per thread sono piccoli (pochi valori → tutta la linea condivisa), come in `interleaved`.
   - 16 thread spesso peggio di 8: hyperthreading ed E-core non aggiungono banda (vedi P1).
 - **[da fare]** grafico delle due tabelle (tempo vs thread, scala log) per la relazione; ripetere a macchina scarica.
+
+### P3 – Stadio 2 parallelo: normalizzazione **[deciso]**
+- `zscore_par`, `minmax_par` (`src/normalize.cpp`): stesso ciclo della sequenziale (`out = (x − offset) · scale`), con `omp parallel for schedule(runtime)` sulle righe e `omp simd` sulle colonne (vettorizzato, report gcc).
+  - Ogni riga è indipendente: **nessuna riduzione, nessuna sincronizzazione** nel ciclo (problema "embarrassingly parallel").
+  - Struttura del codice: una funzione template `affine_columns<Parallel>` con un ciclo per riga in comune; con `if constexpr` la versione sequenziale resta un ciclo semplice **senza runtime OpenMP**. Scartata l'alternativa `#pragma omp parallel for if(Parallel)`: anche con `if(false)` passa dal runtime (squadra di 1 thread, e con `schedule(runtime)` di default `dynamic,1`) → il riferimento sequenziale non sarebbe stato "puro".
+- **Correttezza**: ogni elemento è calcolato con le stesse operazioni, solo da un thread diverso, e non si combinano risultati parziali → output **identico bit per bit** al sequenziale (verificato con un checksum su tutti i bit dell'output, così in memoria c'è una sola matrice di output alla volta: con 10⁶ × 500 tre matrici da 4 GB non starebbero). `validate_normalize.py` sui risultati paralleli: superato. ThreadSanitizer + Archer: 0 avvisi.
+- **Programma** `normalize <matrice> [--csv FILE] [--save PREFISSO]`: per ogni funzione due misure:
+  - **first touch**: 3 esecuzioni, ognuna su un output **appena allocato** → include i page fault della prima scrittura;
+  - **steady**: 2 warm-up + 5 misure sullo stesso output già scritto.
+  - Stampa anche la banda "utile" = 2·N·D·8 byte (lettura di X + scrittura dell'output) / tempo.
+- **Script generico** `scripts/run_threads.sh <csv> <comando...>`: esegue il comando con 1, 2, 4, 8, 16 thread, `OMP_SCHEDULE` (default `static`). `run_reduction_variants.sh` ora lo usa.
+- **Risultati** (mediane; `results/normalize_d100.csv`, `results/normalize_d500.csv`), 10⁶ × 500, z-score (min-max quasi uguale):
+
+  | thread | 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | steady, parallelo | 0,447 s | 0,260 s | 0,188 s | **0,152 s** | 0,158 s |
+  | banda utile | 18 GB/s | 31 GB/s | 43 GB/s | **53 GB/s** | 51 GB/s |
+  | first touch, parallelo | 1,65 s | 0,83 s | 0,46 s | 0,47 s | **0,28 s** |
+
+  - Sequenziale: steady ~0,41–0,47 s (17–20 GB/s), first touch ~1,7 s.
+  - **Speedup steady ~2,8×** (8 thread), poi fermo: stadio **limitato dalla banda di memoria** (~1 sottrazione + 1 moltiplicazione ogni 16 byte). Banda utile ~53 GB/s; con il *write-allocate* (la linea di output viene prima letta, poi scritta) il traffico vero è ~1,5× → ~80 GB/s **[ipotesi]** da confrontare con STREAM (che misura allo stesso modo, ad es. il kernel "copy"/"scale").
+  - Speedup più basso delle statistiche (P1, ~4×): qui si scrive anche, e le scritture costano più delle letture.
+  - **First touch scala meglio (~6× con 16 thread)**: i page fault sono gestiti dal kernel in parallelo, uno per thread, ed è lavoro di CPU (azzerare la pagina, aggiornare le tabelle) più che di banda. Con un solo nodo NUMA (WSL) il first touch non decide *dove* sta la memoria, ma conta comunque che la prima scrittura avvenga in parallelo.
+  - **Conseguenza per la pipeline** **[deciso]**: l'output Z va scritto la prima volta dal ciclo parallelo (niente inizializzazione sequenziale, es. `std::fill` o `std::vector<double>(n)` che azzera), così i page fault si dividono tra i thread.
+  - Il sequenziale misurato in esecuzioni diverse varia (0,41–0,63 s): turbo/temperatura e WSL → nelle misure finali calcolare lo speedup sul sequenziale della stessa esecuzione e ripetere più volte.
 
 ## Experimental setup
 

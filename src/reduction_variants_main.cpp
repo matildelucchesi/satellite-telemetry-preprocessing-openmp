@@ -5,8 +5,6 @@
 //   with no variant names, all variants are run.
 // Threads and schedule come from the environment: OMP_NUM_THREADS, OMP_SCHEDULE.
 // CSV columns: variant,threads,schedule,chunk,N,D,median,mean,std,min,max,max_rel_diff
-#include <omp.h>
-
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -37,15 +35,6 @@ const Variant kVariants[] = {
     {"shared_padded", colsum_shared_padded},
 };
 
-const char* schedule_name(omp_sched_t kind) {
-    switch (int(kind) & ~int(omp_sched_monotonic)) {
-        case omp_sched_static: return "static";
-        case omp_sched_dynamic: return "dynamic";
-        case omp_sched_guided: return "guided";
-        default: return "auto";
-    }
-}
-
 double max_rel_diff(const std::vector<double>& ref, const std::vector<double>& v) {
     double worst = 0.0;
     for (std::size_t j = 0; j < ref.size(); ++j) {
@@ -66,12 +55,9 @@ int main(int argc, char** argv) {
         const Matrix X = load_matrix(argv[1]);   // I/O: outside the timed region
         const std::string csv = argc >= 3 ? argv[2] : "";
 
-        omp_sched_t kind;
-        int chunk;
-        omp_get_schedule(&kind, &chunk);
-        const int threads = omp_get_max_threads();
-        std::printf("N=%zu D=%zu threads=%d schedule=%s,%d\n", X.rows, X.cols, threads,
-                    schedule_name(kind), chunk);
+        const RunConfig cfg = current_config();
+        std::printf("N=%zu D=%zu threads=%d schedule=%s,%d\n", X.rows, X.cols, cfg.threads,
+                    cfg.schedule.c_str(), cfg.chunk);
 
         std::vector<double> ref(X.cols);
         colsum_seq(X, ref.data());
@@ -98,8 +84,8 @@ int main(int argc, char** argv) {
             print_timing(v.name, t);
             std::printf("%-18s max relative difference vs sequential %.2e\n", "", diff);
             if (f) {
-                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.3g\n", v.name, threads,
-                             schedule_name(kind), chunk, X.rows, X.cols, t.median, t.mean, t.stddev,
+                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.3g\n", v.name, cfg.threads,
+                             cfg.schedule.c_str(), cfg.chunk, X.rows, X.cols, t.median, t.mean, t.stddev,
                              t.min, t.max, diff);
             }
         }
