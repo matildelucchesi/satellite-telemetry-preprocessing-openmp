@@ -372,6 +372,56 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - **Conseguenza per la pipeline** **[deciso]**: l'output Z va scritto la prima volta dal ciclo parallelo (niente inizializzazione sequenziale, es. `std::fill` o `std::vector<double>(n)` che azzera), così i page fault si dividono tra i thread.
   - Il sequenziale misurato in esecuzioni diverse varia (0,41–0,63 s): turbo/temperatura e WSL → nelle misure finali calcolare lo speedup sul sequenziale della stessa esecuzione e ripetere più volte.
 
+### P4 – Stadio 3a parallelo: covarianza **[deciso]**
+- Tutte le versioni parallele usano lo stesso **kernel a blocchi** del sequenziale (`add_block`: 4 righe di Z insieme, solo triangolo superiore, un intervallo di righe j di C), così il confronto riguarda solo la strategia parallela.
+- **Due modi di dividere il lavoro**:
+  1. **Dividere le righe di Z** (`omp for schedule(runtime)` sui blocchi di 4 righe). Ogni thread contribuisce a **tutti** gli elementi di C → i risultati parziali vanno uniti:
+     - `par_critical`: matrice D × D privata per thread (allocata e azzerata dal thread stesso → first touch del proprietario), sommata a C in una sezione `critical` alla fine;
+     - `par_reduction`: `reduction(+ : c[:D*D])`, stessa idea gestita dal runtime (con D = 500 ogni copia privata è 2 MB: funziona, **[da verificare]** se gcc la mette sullo stack dei thread; con D molto grande potrebbe servire `OMP_STACKSIZE`);
+     - `par_atomic`: una sola C condivisa, ogni blocco calcola il suo contributo in privato e lo aggiunge con `omp atomic` per elemento (lenta apposta: N/4 · D²/2 operazioni atomiche).
+  2. **Dividere le righe di C** (`par_cols`, indice j): ogni elemento di C ha un solo proprietario → **nessuna unione, nessuna sincronizzazione su C**. Ma ogni thread deve leggere tutta Z: per non rileggerla dalla RAM T volte, Z è processata a **tile di 256 righe** (D = 500: 1 MB) su cui lavorano tutti i thread insieme (tile condivisa in cache), con la barriera implicita dell'`omp for` alla fine di ogni tile.
+     - La barriera serve anche alla correttezza con schedule dinamici: senza, un thread in anticipo sulla tile successiva potrebbe aggiornare la stessa riga j di un altro thread ancora sulla tile precedente (race). Con `static` puro l'assegnazione j → thread è la stessa a ogni tile, ma la barriera la teniamo comunque.
+     - **Squilibrio di carico**: la riga j del triangolo ha D − j elementi → con `static` (blocchi contigui di j) il primo thread ha molto più lavoro dell'ultimo. È la versione su cui confrontare gli schedule.
+- **Correttezza**: tutte le versioni uguali a `blocked_seq` entro 9·10⁻¹⁴ (le versioni sulle righe cambiano l'ordine delle somme; `par_cols` dà **0 esatto**: ogni elemento è sommato nello stesso ordine del sequenziale). Validazione NumPy (`validate_covariance.py`) su 2·10⁵ × 500 per `par_reduction` e `par_cols`: superata. ThreadSanitizer + Archer: 0 avvisi su tutte e quattro, con `static` e con `dynamic,1`.
+- **Programma** `covariance <matrice> [--csv FILE] [--save PREFISSO] [varianti...]` (varianti: `naive_seq blocked_seq par_critical par_reduction par_atomic par_cols`); prima calcola stadi 1-2 (non cronometrati) e libera X, così in memoria resta solo Z; 1 warm-up + 5 misure (ogni esecuzione a D = 500 dura ~11 s); confronto con `blocked_seq`.
+- **Risultati 10⁶ × 100** (mediane in s, `static`; `results/covariance_d100.csv`; sequenziale a blocchi 0,44 s = 23 GFLOP/s):
+
+  | variante | 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | par_critical | 0,437 | 0,227 | 0,110 | 0,091 | **0,084** |
+  | par_reduction | 0,445 | 0,224 | 0,120 | 0,088 | **0,083** |
+  | par_cols | 0,759 | 0,539 | 0,326 | 0,244 | 0,363 |
+  | par_atomic | 9,83 | 5,42 | 3,51 | 3,04 | 2,59 |
+
+  - `critical` = `reduction`: speedup **5,3×** con 16 thread (~120 GFLOP/s), meglio degli stadi 1-2 (~3–4,5×): la covarianza fa ~D/2 operazioni per ogni valore letto → limitata dal calcolo, non dalla banda → scala di più (vedi roofline, da fare).
+  - Unire T matrici D × D costa poco (16 × 10⁴ addizioni contro 10¹⁰).
+  - `par_atomic`: con 1 thread **22× più lenta** del sequenziale (operazione atomica = compare-and-swap, niente SIMD, niente registri), poi migliora con i thread ma resta 30× più lenta delle altre.
+  - `par_cols`: con 1 thread già 1,7× più lenta del sequenziale (ciclo su k corto per i j grandi, chiamata del kernel per una sola riga j) e scala male: con D = 100 ogni tile ha poco lavoro (~20 µs per thread) rispetto al costo della barriera e allo squilibrio. Con `dynamic,1` a 8 thread 0,169 s invece di 0,241 (vedi schedule sotto).
+- **Risultati 10⁶ × 500** (lo stadio più pesante della pipeline; `results/covariance_d500*.csv`; sequenziale a blocchi **10,76 s** = 23,3 GFLOP/s, dev. std 0,04 s):
+
+  | variante (`static`) | 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | par_critical | 10,77 s | 5,42 s | 2,73 s | **2,02 s** | 2,07 s |
+  | par_reduction | 10,34 s | 5,38 s | 2,69 s | 2,03 s | 2,74 s |
+  | par_cols | 16,27 s | 12,22 s | 7,34 s | 5,08 s | 6,40 s |
+  | GFLOP/s `par_critical` | 23 | 46 | 92 | 124 | 121 |
+
+  - Da 1 a 4 thread **speedup quasi ideale** (2,0× e 3,9×): stadio limitato dal calcolo, i thread non si ostacolano.
+  - Da 4 a 8 thread solo 1,35× in più, 16 thread niente. **[ipotesi]** i primi thread vanno sui P-core; oltre, E-core (più lenti) e hyperthreading (due thread sullo stesso core si dividono le unità FMA) → con `static` le parti uguali finiscono in tempi diversi: tutti aspettano il più lento.
+  - `par_atomic` non misurata a D = 500 (troppo lenta: ~25 volte più operazioni atomiche che a D = 100).
+- **Schedule** (8 thread, 10⁶ × 500, mediane; `results/covariance_d500_schedules.csv`):
+
+  | schedule | static | static,1 | dynamic,1 | dynamic,8 | guided |
+  |---|---|---|---|---|---|
+  | par_critical | 2,04 s | 2,06 s | 1,79 s | **1,75 s** | 2,01 s |
+  | par_cols | 4,83 s | 4,22 s | **2,65 s** | 2,80 s | 4,89 s |
+
+  - `par_critical` con `dynamic`: **6,1×** invece di 5,3×. I blocchi di righe hanno tutti lo stesso lavoro, quindi lo squilibrio non viene dai dati ma dai **core diversi** (P/E, hyperthreading): con `dynamic` chi è più veloce prende più blocchi. Il costo di `dynamic` è trascurabile qui: un blocco di 4 righe = 4 · 125 000 FMA, molto più del costo di prendere un blocco dalla coda. Conferma l'ipotesi del setup su P-core/E-core.
+  - `par_cols`: `dynamic,1` **1,8× meglio** di `static`: qui lo squilibrio viene dai dati (riga j del triangolo = D − j elementi). `static,1` (round robin) aiuta solo un po' perché non compensa i core diversi; `guided` dà blocchi grandi all'inizio, cioè proprio i j piccoli più pesanti → come `static`.
+  - Anche con lo schedule migliore `par_cols` resta 1,5× più lenta di `par_critical`: costo della barriera a ogni tile (3900 tile) e kernel meno efficiente (una riga j per chiamata).
+- **[deciso]** per la pipeline: **`par_reduction`** (o `par_critical`, stesso tempo) con `schedule(dynamic,8)` come valore consigliato di `OMP_SCHEDULE` per questo stadio. Si sceglie `reduction` per semplicità del codice; `critical` resta nel confronto.
+- **[da fare]** peak FLOPS teorico (P-core AVX2: 2 FMA/ciclo × 4 double × 2 = 16 FLOP/ciclo) e frequenze reali, per dire quanto siamo lontani dal picco (sequenziale 23 GFLOP/s); roofline con la banda di STREAM.
+
 ## Experimental setup
 
 ### Hardware

@@ -1,23 +1,47 @@
-// Stage 3a driver: load a matrix, run stages 1-2 (statistics, z-score), then compute the
-// covariance with the simple and the blocked algorithm, timing only the covariance.
+// Stage 3a driver: covariance of the z-scored data, sequential and parallel versions.
 //
-// Usage: covariance <matrix file> [results file]
-// The results file holds the D x D covariance (blocked version) for scripts/validate_covariance.py.
-#include <chrono>
+// Usage: covariance <matrix file> [--csv FILE] [--save PREFIX] [variant ...]
+//   variants: naive_seq blocked_seq par_critical par_reduction par_atomic par_cols
+//             (default: all except naive_seq and par_atomic, the two slow ones)
+//   --csv FILE     append the timings to FILE
+//   --save PREFIX  write every computed covariance to PREFIX_<variant>.bin
+// Threads and schedule come from the environment: OMP_NUM_THREADS, OMP_SCHEDULE.
+//
+// Stages 1-2 (statistics, z-score) are computed first and not timed; then the original matrix
+// is freed, so only Z is in memory. Each variant: 1 warm-up run discarded + 5 timed runs.
+// Every result is compared with blocked_seq (computed once, not timed).
+// CSV columns: variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <exception>
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "covariance.hpp"
 #include "matrix.hpp"
 #include "normalize.hpp"
 #include "stats.hpp"
+#include "timing.hpp"
 
 namespace {
 
-double seconds_since(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-}
+struct Variant {
+    const char* name;
+    Matrix (*fn)(const Matrix&);
+    bool by_default;
+};
+
+const Variant kVariants[] = {
+    {"naive_seq", covariance_naive_seq, false},
+    {"blocked_seq", covariance_blocked_seq, true},
+    {"par_critical", covariance_par_critical, true},
+    {"par_reduction", covariance_par_reduction, true},
+    {"par_atomic", covariance_par_atomic, false},
+    {"par_cols", covariance_par_cols, true},
+};
 
 double max_abs_diff(const Matrix& A, const Matrix& B) {
     double m = 0.0;
@@ -30,40 +54,75 @@ double max_abs_diff(const Matrix& A, const Matrix& B) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 && argc != 3) {
-        std::fprintf(stderr, "usage: %s <matrix file> [results file]\n", argv[0]);
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: %s <matrix file> [--csv FILE] [--save PREFIX] [variant ...]\n", argv[0]);
         return 2;
     }
+    std::string csv, save;
+    std::vector<std::string> wanted;
+    for (int a = 2; a < argc; ++a) {
+        if (std::strcmp(argv[a], "--csv") == 0 && a + 1 < argc) {
+            csv = argv[++a];
+        } else if (std::strcmp(argv[a], "--save") == 0 && a + 1 < argc) {
+            save = argv[++a];
+        } else {
+            wanted.emplace_back(argv[a]);
+        }
+    }
+    for (const std::string& w : wanted) {
+        bool known = false;
+        for (const Variant& v : kVariants) known = known || w == v.name;
+        if (!known) {
+            std::fprintf(stderr, "unknown variant: %s\n", w.c_str());
+            return 2;
+        }
+    }
     try {
-        const Matrix X = load_matrix(argv[1]);
-        Matrix Z = allocate_matrix<double>(X.rows, X.cols);
-        zscore_seq(X, stats_two_pass_corrected_seq(X), Z);   // stages 1-2, not timed here
-
-        const double N = static_cast<double>(Z.rows);
-        const double D = static_cast<double>(Z.cols);
+        Matrix Z;
+        {
+            const Matrix X = load_matrix(argv[1]);   // freed at the end of this block
+            Z = allocate_matrix<double>(X.rows, X.cols);
+            zscore_par(X, stats_two_pass_corrected_par(X), Z);   // stages 1-2, not timed
+        }
+        const RunConfig cfg = current_config();
+        const double N = double(Z.rows);
+        const double D = double(Z.cols);
         const double flops = N * D * (D + 1.0);   // upper triangle: D(D+1)/2 multiply-adds per row
+        std::printf("N=%zu D=%zu threads=%d schedule=%s,%d  (%.1f GFLOP per covariance)\n", Z.rows,
+                    Z.cols, cfg.threads, cfg.schedule.c_str(), cfg.chunk, flops * 1e-9);
 
-        Matrix C_naive, C_blocked;
-        double t_naive[2], t_blocked[2];
-        for (int r = 0; r < 2; ++r) {   // second run: warm caches, as a first sanity check
-            auto t0 = std::chrono::steady_clock::now();
-            C_naive = covariance_naive_seq(Z);
-            t_naive[r] = seconds_since(t0);
-            t0 = std::chrono::steady_clock::now();
-            C_blocked = covariance_blocked_seq(Z);
-            t_blocked[r] = seconds_since(t0);
+        const Matrix ref = covariance_blocked_seq(Z);   // reference for the comparisons
+
+        std::FILE* f = nullptr;
+        if (!csv.empty()) {
+            const bool fresh = !std::filesystem::exists(csv) || std::filesystem::file_size(csv) == 0;
+            f = std::fopen(csv.c_str(), "a");
+            if (!f) throw std::runtime_error("cannot open " + csv);
+            if (fresh) {
+                std::fprintf(f, "variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff\n");
+            }
         }
 
-        std::printf("N=%zu D=%zu  (%.2f GFLOP per covariance)\n", Z.rows, Z.cols, flops * 1e-9);
-        std::printf("  naive                          %.3f s  %.3f s   %.2f GFLOP/s\n",
-                    t_naive[0], t_naive[1], flops / t_naive[1] * 1e-9);
-        std::printf("  blocked (%zu rows at a time)     %.3f s  %.3f s   %.2f GFLOP/s\n", kCovRowBlock,
-                    t_blocked[0], t_blocked[1], flops / t_blocked[1] * 1e-9);
-        std::printf("  max |naive - blocked| = %.1e\n", max_abs_diff(C_naive, C_blocked));
+        for (const Variant& v : kVariants) {
+            bool run = wanted.empty() ? v.by_default : false;
+            for (const std::string& w : wanted) run = run || w == v.name;
+            if (!run) continue;
 
-        if (argc == 3) {
-            save_matrix(argv[2], C_blocked.data.get(), C_blocked.rows, C_blocked.cols);
+            Matrix C;
+            const TimingSummary t = time_runs([&] { C = v.fn(Z); }, 1, 5);
+            const double diff = max_abs_diff(ref, C);
+            print_timing(v.name, t);
+            std::printf("%-18s %.2f GFLOP/s   max |C - blocked_seq| %.1e\n", "", flops / t.median * 1e-9, diff);
+            if (f) {
+                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.4g,%.3g\n", v.name, cfg.threads,
+                             cfg.schedule.c_str(), cfg.chunk, Z.rows, Z.cols, t.median, t.mean, t.stddev,
+                             t.min, t.max, flops / t.median * 1e-9, diff);
+            }
+            if (!save.empty()) {
+                save_matrix(save + "_" + v.name + ".bin", C.data.get(), C.rows, C.cols);
+            }
         }
+        if (f) std::fclose(f);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "error: %s\n", e.what());
         return 1;

@@ -1,0 +1,2 @@
+variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff
+blocked_seq,1,static,0,1000000,500,10.7575,10.7799,0.0409887,10.7412,10.8404,23.29,0
