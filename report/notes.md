@@ -131,6 +131,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 - Dev. std **di popolazione** (divisione per N, non N − 1), come `numpy.std` di default e `StandardScaler`.
 - Metodi per la varianza:
   - **principale: due passate** (passata 1: somma, min, max → media; passata 2: somma di (x − media)²). Preciso, semplice da verificare, e ogni passata è una somma → riduzione parallela standard in OpenMP.
+  - **aggiornamento [deciso]: due passate *corrette*** (Chan, Golub, LeVeque 1983), `stats_two_pass_corrected_seq`, usate da `stats` e `normalize`. Nella passata 2 si somma anche c = Σ(x − media): sarebbe 0 se la media fosse esatta, quindi è l'errore di arrotondamento della media. Correzioni: media += c/N; var = (Σ(x − media)² − c²/N)/N. Costo: un'addizione in più per elemento. Motivo: vedi D4 (lo z-score amplifica l'errore della media).
   - **confronto: Welford** (una passata, aggiornamento incrementale di media e M2): richiesto dalla traccia (punto 4).
   - **confronto: `float` vs `double`**: richiesto dalla traccia (punto 4).
 - **Implementazione sequenziale (due passate)** in `src/stats.cpp` (`stats_two_pass_seq`), programma `build/stats <matrice> [risultati]`:
@@ -142,7 +143,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Colonna 0 (costante): dev. std **esattamente 0**. Colonna 1 (centro 10⁸): dev. std 1,000439 (corretta, contro 0,0 della formula veloce).
 - **Primo tempo** (sequenziale, `-O3 -march=native`, 10⁶ × 100): **0,10 s** per le due passate.
   - **[ipotesi]** 2 passate × 800 MB in 0,10 s ≈ 16 GB/s letti: ordine di grandezza della banda di memoria → stadio limitato dalla memoria; da confrontare con STREAM.
-  - **[da fare]** il requisito "sequenziale ≥ ~10 s" è lontano: servirà una matrice più grande (ESA completa) e/o la pipeline completa (covarianza è molto più costosa); da decidere quando la pipeline è completa. Le misure vere vanno ripetute ≥ 5 volte con warm-up.
+  - **[risolto → D7]** il requisito "sequenziale ≥ ~10 s" è lontano: servirà una matrice più grande (ESA completa) e/o la pipeline completa (covarianza è molto più costosa); da decidere quando la pipeline è completa. Le misure vere vanno ripetute ≥ 5 volte con warm-up.
 - **Esperimento numerico (traccia, punto 4)**: `build/stats_precision <matrice> <cartella>` + `scripts/precision_stats.py`.
   - Implementazione: `stats_two_pass_seq<T, Acc>` e `stats_welford_seq<T, Acc>` sono template su tipo dei dati `T` e tipo degli accumulatori `Acc`; istanziati per (double, double), (float, float), (float, double). La matrice `float` è una copia arrotondata dei dati double (`to_float`), creata fuori dalla misura.
   - Welford riga per riga: tutte le colonne hanno visto lo stesso numero di valori → **una divisione per riga** (`1/(i+1)`) e poi solo moltiplicazioni, invece di una divisione per elemento.
@@ -152,6 +153,9 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
     | variante (dati / accumulatori) | col. 1 media | col. 1 std | col. 1 std (valore) | altre col. media (max) | altre col. std (max) | tempo (1 run) |
     |---|---|---|---|---|---|---|
     | due passate double/double | 8,6e-15 | 4,1e-13 | 1,000439 | 8,4e-14 | 3,4e-14 | 0,11 s |
+    | **due passate corrette double/double** | **4,0e-17** | **3,8e-14** | 1,000439 | **1,2e-16** | 3,4e-14 | 0,09 s |
+    | due passate corrette float/float | 1,7e-5 | 1,0 | 0,000000 | 1,0e-4 | 6,1e+1 | 0,04 s |
+    | due passate corrette float/double | 2,6e-12 | 0,94 | 0,0645 | 6,8e-11 | 1,5e-6 | 0,06 s |
     | Welford double/double | 1,9e-14 | 3,0e-11 | 1,000439 | 6,3e-14 | 2,0e-12 | 0,13 s |
     | due passate float/float | 5,2e-3 | 5,1e+5 | 512 197 | 1,2e-2 | 4,3e+2 | 0,07 s |
     | Welford float/float | 2,7e-12 | 0,94 | 0,0645 | 4,5e-5 | 1,8e-3 | 0,04 s |
@@ -165,9 +169,99 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
     - **Dati salvati in float**: la colonna 1 perde l'informazione *prima* di qualsiasi calcolo. Intorno a 10⁸ i float consecutivi distano 8, quindi oscillazioni di ±1 vengono arrotondate a pochi valori (99 999 992, 100 000 000, 100 000 008): la std "esatta" dei dati arrotondati è 0,0645 invece di 1. Nessun algoritmo può recuperarla → distinguere **precisione di memorizzazione** (tipo dei dati) da **precisione di accumulo** (tipo degli accumulatori).
     - **float/double** (dati float, accumulatori double) è il compromesso classico: dimezza i byte letti dalla memoria e dà ~6 cifre corrette sulle colonne normali (limite della memorizzazione in float).
     - Tempi (indicativi, 1 run): il float è più veloce perché legge metà dei byte (400 MB invece di 800) → coerente con uno stadio limitato dalla banda di memoria. Welford in double è leggermente più lento delle due passate pur leggendo i dati una volta sola: più operazioni per elemento e dipendenza tra aggiornamento della media e di M2.
-  - **[deciso]** la pipeline resta in **double** con due passate: la colonna 1 mostra che il float non è adatto a sensori con valore grande e variazioni piccole (situazione reale in telemetria).
+  - **[deciso]** la pipeline resta in **double** con due passate (corrette, vedi sopra): la colonna 1 mostra che il float non è adatto a sensori con valore grande e variazioni piccole (situazione reale in telemetria).
+  - Due passate corrette (righe aggiunte dopo, stessa matrice): in double la media diventa ~200 volte più precisa (colonna 1: 8,6·10⁻¹⁵ → 4·10⁻¹⁷; altre colonne 8,4·10⁻¹⁴ → 1,2·10⁻¹⁶, cioè quasi l'arrotondamento di un singolo double) e la std della colonna 1 ~10 volte. In float/float la correzione **non basta**: anche c è accumulato in float e quindi impreciso (std colonna 1 = 0, altre colonne sbagliate fino a 61 volte, meglio delle 430 senza correzione ma inutilizzabile). Tempo: nessuna differenza misurabile (stadio limitato dalla memoria: l'addizione in più è "gratis").
   - **[da fare]** ripetere i tempi con la metodologia corretta (≥ 5 run, warm-up) e controllare se i cicli sono vettorizzati (`-fopt-info-vec`).
 - **Processo**: proposti tre metodi (formula veloce, due passate, Welford). Chiarito che il confronto principale del progetto è seriale vs parallelo (tempi), mentre la traccia aggiunge al punto 4 un confronto di **precisione** (due passate vs Welford, float vs double). Scelta: coprire tutto ciò che la traccia richiede; la formula veloce `E[x²] − E[x]²` non è richiesta e non viene implementata nel C++ (resta come motivazione, con il risultato NumPy già annotato nella sezione Dati sintetici).
+
+### D4 – Stadio 2: normalizzazione z-score e min-max **[deciso]**
+- Formule: z = (x − media) / std (media 0, std 1); m = (x − min) / (max − min) (valori in [0, 1]). Lo z-score è quello usato da covarianza e PCA.
+- **Colonne costanti** (std = 0, max = min): output **0**, come `StandardScaler` e `MinMaxScaler` di scikit-learn.
+  - Implementazione **senza test nel ciclo**: prima del ciclo si calcola per ogni colonna `inv_std = 1/std` (o `1/(max−min)`), messo a **0** se std = 0 → `(x − media) · 0 = 0`. Il ciclo resta uguale per tutte le colonne (più semplice da vettorizzare).
+  - Una divisione per colonna fuori dal ciclo, solo moltiplicazioni dentro.
+  - **Processo**: la colonna costante è nei dati sintetici per scelta nostra e non sappiamo se i dati ESA ne conterranno; scelta comunque di gestire sempre i casi particolari (un sensore spento o bloccato è plausibile in telemetria).
+  - Test usato: std esattamente 0 (con le due passate una colonna costante dà 0 esatto). scikit-learn usa una soglia di tolleranza; **[da fare]** valutare una soglia sui dati ESA.
+- **Output in una seconda matrice** (out-of-place): l'input resta intatto, così dalla stessa matrice si calcolano z-score e min-max e il controllo è più semplice. Costo: memoria doppia (1,6 GB sui sintetici). **[da fare]** con i dati ESA (~9 GB) due matrici non stanno nei ~15 GiB: valutare una versione in-place.
+- Codice: `src/normalize.cpp` (`zscore_seq`, `minmax_seq`, un unico ciclo comune `out = (x − offset) · scale`, per righe, puntatori `__restrict`), programma `build/normalize <matrice> [prefisso]`, validazione `scripts/validate_normalize.py`.
+- **Validazione** contro scikit-learn (10⁶ × 100): tutte le verifiche superate; colonna costante = 0 esatto; nessun NaN; z-score con media 0 e std 1 (|std − 1| ≤ 4·10⁻¹³); min-max con min 0 e max 1.
+  - **Tolleranza dipendente dal condizionamento**: un errore relativo ε nell'offset (media o min) diventa un errore assoluto ≈ ε · |offset| / ampiezza nel risultato. Per la colonna 1 il fattore è |media|/std ≈ 10⁸, quindi differenze di 10⁻⁸–10⁻⁶ sono attese. Tolleranza per colonna: 10⁻¹² + 10⁻¹³ · fattore.
+  - Colonna 1, confronto con un riferimento in `longdouble`: **min-max del C++ esatto (10⁻¹⁶)**, scikit-learn sbaglia di 1,8·10⁻⁹ (calcola `x·scale + min_`, con cancellazione); **z-score del C++ sbaglia di 8,6·10⁻⁷**, scikit-learn di 4·10⁻⁹. Causa: la media del C++ ha errore relativo 8,6·10⁻¹⁵ (somma sequenziale di 10⁶ valori ~10⁸, totale ~10¹⁴), mentre NumPy usa la somma a coppie (pairwise), più precisa; l'errore è amplificato di 10⁸.
+  - **[deciso] correzione con le due passate corrette** (vedi D3). Risultato: errore dello z-score della colonna 1 rispetto al riferimento `longdouble` da **8,6·10⁻⁷ a 4,1·10⁻⁹** (~200 volte meglio), allineato al limite dato dall'arrotondamento dei dati double.
+  - Scoperta durante la validazione: ora il C++ è **più preciso del riferimento** scikit-learn. Su una matrice row-major `numpy.mean(axis=0)` (usata da `StandardScaler`) somma le righe una dopo l'altra, come la nostra versione non corretta: errore relativo 8,5·10⁻¹⁵ sulla colonna 1; la somma a coppie (pairwise) di NumPy si applica solo lungo l'asse contiguo (es. `X[:, 1].copy().mean()` → 4·10⁻¹⁷). La differenza C++ − scikit-learn sulla colonna 1 (8,5·10⁻⁷) è quindi ora errore di scikit-learn. `REL_TOL` della validazione portata a 10⁻¹² per tenere conto dell'errore del riferimento.
+  - Nota: la versione parallela, sommando a blocchi per thread, sarà comunque più precisa della somma sequenziale semplice.
+- **Tempi (sequenziale, 10⁶ × 100)**: z-score e min-max **0,28–0,47 s alla prima esecuzione, 0,08–0,10 s alla seconda**.
+  - Causa: la matrice di output è appena allocata; il sistema operativo assegna le pagine di memoria (4 KiB) **solo alla prima scrittura** (page fault, ~200 000 per 800 MB). La prima esecuzione misura anche questo costo.
+  - Conseguenza per la metodologia: le esecuzioni di warm-up scartate sono indispensabili; e nella versione parallela conterà **chi** scrive per primo una pagina (*first touch*).
+  - Seconda esecuzione: si leggono 800 MB e si scrivono 800 MB (più la lettura delle cache line da sovrascrivere, *write-allocate*) in ~0,08 s → ~20–30 GB/s. **[ipotesi]** stadio limitato dalla banda di memoria (quasi nessun calcolo per byte: 1 sottrazione + 1 moltiplicazione ogni 16 byte letti/scritti).
+
+### D5 – Stadio 3a: matrice di covarianza **[deciso]**
+- Input: Z = z-score dello stadio 2 (colonne a media 0, std 1). C = ZᵀZ / N (D × D, divisione per N come per la std). Con colonne standardizzate C è la **matrice di correlazione** dei sensori: C[j][k] ∈ [−1, 1] dice quanto i sensori j e k variano insieme.
+- C è **simmetrica** → si calcola solo il triangolo superiore (k ≥ j), poi si copia: metà dei calcoli.
+- Costo: D(D+1)/2 moltiplicazioni-addizioni per riga → 2·N·D(D+1)/2 ≈ **10,1 GFLOP** per 10⁶ × 100, contro ~10⁸ operazioni degli stadi 1-2. Per ogni double letto si fanno ~D operazioni → **[ipotesi]** stadio limitato dal calcolo (compute-bound), non dalla memoria: dovrebbe scalare meglio con i thread.
+- Versione semplice (`covariance_naive_seq`): per ogni riga z, C += z zᵀ ("rank-1 update"); scansione per righe, Z letta una volta in ordine; ciclo interno su k contiguo sia in C sia nella riga → vettorizzabile.
+- **Versione "a blocchi" (`covariance_blocked_seq`)**: le righe di Z si elaborano **4 alla volta**: C[j][k] += z0[j]z0[k] + z1[j]z1[k] + z2[j]z2[k] + z3[j]z3[k]. Ogni elemento di C viene letto e scritto una volta ogni 4 moltiplicazioni-addizioni invece che a ognuna (i 4 valori z_q[j] restano nei registri).
+  - Motivo: nella versione semplice ogni FMA richiede 2 letture (C e z) e 1 scrittura (C): il collo di bottiglia sono le **load/store**, non i calcoli.
+  - Risultato identico **bit per bit** alla versione semplice (stesso ordine delle addizioni per ogni elemento di C).
+- **Processo (cosa abbiamo provato)**: prima versione a blocchi = **tiling della matrice C** in tessere T × T aggiornate con blocchi di righe (idea classica per tenere la tessera in L1). Risultato: **più lenta** della semplice (6,4 GFLOP/s con T = 16, 8,6 con T = 32, ~12 con T = 64-100 contro 13-14 della semplice), indipendentemente dal numero di righe per blocco (64-1024). Motivo: con D = 100 il triangolo di C occupa ~40 KB, cioè sta già quasi tutto nella L1 (48 KB) e certamente nella L2: non c'è niente da guadagnare in cache, mentre le tessere accorciano il ciclo interno (16-32 elementi = poche istruzioni SIMD + resto) e peggiorano la vettorizzazione. Il tiling di C servirebbe con D grande (migliaia di sensori). Poi provato il blocco **sulle righe** (2, 4, 8 righe insieme): 16,6 / 20,3 / 21,2 GFLOP/s → scelto 4 (quasi tutto il guadagno, codice semplice).
+- **Tempi** (sequenziale, 10⁶ × 100, seconda esecuzione, 3 prove): semplice **0,72–0,78 s (13–14 GFLOP/s)**, a blocchi **0,46–0,50 s (20–22 GFLOP/s)** → **~1,55×**.
+  - **[da fare]** picco teorico di un P-core (AVX2: 2 unità FMA × 4 double × 2 FLOP = 16 FLOP/ciclo × frequenza turbo) per il roofline; con ~4,5 GHz sarebbero ~70 GFLOP/s → siamo al ~30 %. Confermare la frequenza.
+- **Validazione** (`scripts/validate_covariance.py`): contro `Z^T Z / N` di NumPy (Z da `StandardScaler`) differenza max 7,9·10⁻¹³; contro `numpy.corrcoef` 1,4·10⁻¹³; simmetrica esatta; diagonale = 1 (errore 1,4·10⁻¹³); riga e colonna della colonna costante esattamente 0. Sul gruppo 2-11 |correlazione| 0,72–0,88, gruppo contro altre colonne ≤ 0,003 → il gruppo costruito nei dati sintetici è ritrovato.
+
+### D6 – Stadi 3b-3c: power iteration e proiezione PCA **[deciso]**
+- **Power iteration** (`power_iteration_seq`, `src/pca.cpp`): v di lunghezza 1; ripeti w = C v, v = w / ‖w‖. Ogni passo allunga la componente lungo l'autovettore dominante di λ₁ e le altre di λ₂, λ₃…: dopo k passi le altre si sono ridotte di (λ₂/λ₁)^k.
+  - **Vettore iniziale pseudo-casuale con seme fisso** (riproducibile). Un inizio "comodo" come (1, …, 1) potrebbe essere esattamente ortogonale all'autovettore dominante e il metodo non lo troverebbe mai.
+  - **Criterio di arresto**: ‖v_k − v_(k−1)‖ ≤ 10⁻¹², massimo 1000 iterazioni. C è semidefinita positiva (autovalori ≥ 0) → v non cambia segno a ogni passo e il criterio è valido.
+  - **Segno**: un autovettore è definito a meno del segno (v e −v); si fissa rendendo positiva la componente di modulo massimo → risultato uguale in ogni esecuzione e versione (servirà per confrontare sequenziale e parallelo).
+  - Autovalore: quoziente di Rayleigh vᵀCv.
+  - Velocità di convergenza: rapporto λ₂/λ₁. Dati sintetici 10⁶ × 100: λ₂/λ₁ = 0,12 → **15 iterazioni**; tabellina 5 × 16: 0,67 → 69 iterazioni. **[da fare]** misurarlo sui dati ESA (se λ₂ ≈ λ₁ la convergenza è lenta).
+- **Proiezione** (`project_seq`): p[i] = z_i · v, un numero per istante = "quantità" del modo dominante in quell'istante. Scansione per righe, prodotto scalare di D elementi contigui.
+- **Validazione** (`scripts/validate_pca.py`), 10⁶ × 100: autovettore vs `numpy.linalg.eigh` e vs `sklearn PCA.components_` differenza max 1,7·10⁻¹⁴; λ₁ = 8,2423090552 (errore relativo 3,9·10⁻¹⁵; `explained_variance_` di scikit-learn divide per N − 1, riscalato di (N − 1)/N); proiezione vs `Z @ v` 1,0·10⁻¹⁰ e vs `PCA.transform` 2,0·10⁻¹². Confronto a meno del segno (i riferimenti sono girati per accordarsi al C++).
+  - Significato sui dati sintetici: la proiezione ha **correlazione 0,988 con il segnale orbitale nascosto** → la PCA ritrova il ciclo luce/ombra. La prima componente spiega l'8,3 % della varianza totale (1 gruppo di 10 colonne su 99 non costanti).
+- **Pipeline sequenziale completa** (`build/pca`), 10⁶ × 100, una esecuzione:
+
+  | stadio | tempo | % | natura **[ipotesi]** |
+  |---|---|---|---|
+  | 1 statistiche (due passate corrette) | 0,114 s | 9,6 % | memoria |
+  | 2 z-score (include il first touch di Z) | 0,556 s | 46,9 % | memoria (+ page fault) |
+  | 3a covarianza (a blocchi) | 0,460 s | 38,8 % | calcolo |
+  | 3b power iteration (15 iterazioni) | 0,00008 s | 0,0 % | troppo piccola |
+  | 3c proiezione | 0,055 s | 4,6 % | memoria |
+  | **totale** | **1,19 s** | | |
+
+  - La power iteration pesa lo **0,007 %**: per la legge di Amdahl parallelizzarla non può cambiare il tempo totale (e con D = 100 l'overhead delle barriere supererebbe il guadagno). Va comunque parallelizzata per la traccia, e il risultato spiegato così.
+  - Il first touch dello z-score (~0,47 s su 0,56) pesa quasi quanto la covarianza: nelle misure vere va escluso con il warm-up o allocando/toccando Z prima.
+  - **[risolto → D7: 10⁶ × 500, 14,1 s]** requisito "sequenziale ≥ ~10 s": con 10⁶ × 100 era 1,2 s (0,7 s senza first touch) → serve N ≈ 10⁷ (8 GB, al limite della RAM con X e Z) oppure dati ESA, oppure D maggiore (la covarianza cresce con D²).
+
+### D7 – Dimensione della matrice sintetica di riferimento: 10⁶ × 500 **[deciso]**
+- Requisito del corso: versione sequenziale ≥ ~10 s. Con 10⁶ × 100 la pipeline completa impiega 1,2 s.
+- Opzioni considerate: più righe (N ≈ 10⁷ → 8 GB per X + 8 GB per Z, non sta nei ~15 GiB) o più colonne (la covarianza cresce con D², la memoria solo con D). **Scelta: più colonne.**
+- **Processo**: misura con N = 2·10⁵ e D = 200…500, poi riscalata a N = 10⁶ (tutti gli stadi sono lineari in N):
+
+  | D | pipeline (N = 2·10⁵) | stima N = 10⁶ | covarianza semplice | covarianza a blocchi |
+  |---|---|---|---|---|
+  | 100 | — | 1,2 s (misurato) | 13–14 GFLOP/s | 20–22 GFLOP/s |
+  | 200 | 0,54 s | ~2,7 s | 10,7 GFLOP/s | 20,3 GFLOP/s |
+  | 300 | 1,10 s | ~5,5 s | 14,2 GFLOP/s | 27,6 GFLOP/s |
+  | 400 | 1,40 s | ~7,0 s | 12,5 GFLOP/s | 29,6 GFLOP/s |
+  | 500 | 2,83 s | ~14 s | 10,2 GFLOP/s | 22,3 GFLOP/s |
+
+  → scelta **N = 10⁶, D = 500**: 4 GB per matrice, X + Z = 8 GB (sta in RAM), sequenziale ~14 s.
+- File: `data/synthetic_d500.bin` (`generate_synthetic.py --rows 1000000 --cols 500`, seme 42; generazione 17,6 s, picco di memoria 8,3 GB). La 10⁶ × 100 resta per lo sviluppo veloce.
+- **Pipeline sequenziale 10⁶ × 500** (2 esecuzioni):
+
+  | stadio | tempo | % |
+  |---|---|---|
+  | 1 statistiche | 0,47–0,60 s | 3–4 % |
+  | 2 z-score (con first touch di Z) | 2,0–2,1 s | 14–15 % |
+  | 3a covarianza (a blocchi), 250 GFLOP | 11,0–11,3 s (~22 GFLOP/s) | 78–80 % |
+  | 3b power iteration (16 iterazioni) | 0,0024–0,0028 s | 0,02 % |
+  | 3c proiezione | 0,36–0,38 s | 2,5–2,7 % |
+  | **totale** | **14,1–14,2 s** | |
+
+  - La covarianza domina (~80 %): è lo stadio su cui il parallelismo conta di più; gli stadi limitati dalla memoria sono ~20 % → per Amdahl lo speedup totale sarà limitato da quanto scalano.
+- **Validazione** su 2·10⁵ × 500 (`data/synthetic_d500_val.bin`, stessa D, memoria gestibile per gli script Python): statistiche, normalizzazione, covarianza e PCA **tutte superate**; |correlazione| nel gruppo 0,77–0,92, fuori ≤ 0,008; λ₂/λ₁ = 0,13; correlazione proiezione–segnale orbitale −0,99 (segno arbitrario dell'autovettore).
+- **Nota sulla cache**: con D = 500 il triangolo di C occupa ~1 MB, non sta più in L1 (48 KB) ed è al limite della L2 di un P-core → le prestazioni della covarianza a blocchi scendono da ~30 GFLOP/s (D = 400) a ~22. **[da fare]** riprovare il tiling di C (scartato a D = 100, vedi D5): con D = 500 potrebbe servire.
+- Dichiarare nella relazione che D = 500 è una scelta per il requisito dei tempi (i dati ESA hanno 76 canali); i risultati ESA saranno presentati a parte.
 
 ## Experimental setup
 
