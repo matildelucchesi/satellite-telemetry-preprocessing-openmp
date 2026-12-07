@@ -14,7 +14,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 find_package(OpenMP REQUIRED)
 
 # Common code: matrix storage, file I/O, pipeline stages
-add_library(matrix STATIC src/matrix.cpp src/stats.cpp)
+add_library(matrix STATIC src/matrix.cpp src/stats.cpp src/normalize.cpp src/covariance.cpp src/pca.cpp)
 target_include_directories(matrix PUBLIC src)
 target_compile_options(matrix PUBLIC -Wall -Wextra -march=native)
 
@@ -29,3 +29,15 @@ target_link_libraries(stats PRIVATE matrix)
 # Stage 1, numerical experiment: two-pass vs Welford, float vs double
 add_executable(stats_precision src/stats_precision.cpp)
 target_link_libraries(stats_precision PRIVATE matrix)
+
+# Stage 2: z-score and min-max normalization
+add_executable(normalize src/normalize_main.cpp)
+target_link_libraries(normalize PRIVATE matrix)
+
+# Stage 3a: covariance matrix (simple and blocked)
+add_executable(covariance src/covariance_main.cpp)
+target_link_libraries(covariance PRIVATE matrix)
+
+# Stages 3b-3c and whole sequential pipeline: power iteration, PCA projection
+add_executable(pca src/pca_main.cpp)
+target_link_libraries(pca PRIVATE matrix)
