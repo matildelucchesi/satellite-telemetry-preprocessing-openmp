@@ -19,7 +19,7 @@ find_package(OpenMP REQUIRED)
 option(ENABLE_SIMD "Vectorize loops (SIMD)" ON)
 
 # Common code: matrix storage, file I/O, pipeline stages
-add_library(matrix STATIC src/matrix.cpp src/stats.cpp src/normalize.cpp src/covariance.cpp src/pca.cpp src/column_sums.cpp)
+add_library(matrix STATIC src/matrix.cpp src/stats.cpp src/normalize.cpp src/covariance.cpp src/pca.cpp src/column_sums.cpp src/layout.cpp)
 target_include_directories(matrix PUBLIC src)
 target_compile_options(matrix PUBLIC -Wall -Wextra -march=native)
 target_link_libraries(matrix PUBLIC OpenMP::OpenMP_CXX)
@@ -55,3 +55,7 @@ target_link_libraries(pca PRIVATE matrix)
 # Parallel experiment: reduction strategies (reduction, critical, atomic, false sharing)
 add_executable(reduction_variants src/reduction_variants_main.cpp)
 target_link_libraries(reduction_variants PRIVATE matrix)
+
+# Layout experiment: row-major by rows, row-major by columns, column-major by columns
+add_executable(layout src/layout_main.cpp)
+target_link_libraries(layout PRIVATE matrix)

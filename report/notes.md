@@ -492,6 +492,38 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Per il roofline: SIMD alza il "tetto" del calcolo, non quello della memoria.
 - **Attenzione al rumore**: in questa sessione la build con SIMD è risultata più lenta delle misure di P5 (sequenziale 12,1 contro 10,9 s; 16 thread 3,09 contro 2,11 s), e la power iteration con 16 thread ha una mediana anomala (0,30 s invece di ~0,0004 s). **[ipotesi]** macchina non scarica (altre applicazioni aperte) e, con 16 thread su 16 thread hardware, un thread sospeso dal sistema operativo blocca tutti alla barriera. **[da fare]** nelle misure finali: macchina scarica, alimentatore, e ripetere le misure di confronto nella stessa sessione (come fatto qui).
 
+### P7 – Layout e ordine di accesso: per righe, per colonne, AoS / SoA **[deciso]**
+- **Domanda della traccia**: accesso row-major vs column-major (cache e vettorizzazione), AoS vs SoA.
+- **Corrispondenza con i nostri dati**:
+  - la tabella row-major (riga i = un istante, tutti i D sensori contigui) è un **AoS** (*array of structures*): un array di "record", uno per istante;
+  - la tabella column-major (colonna j = un sensore, tutti gli N istanti contigui) è un **SoA** (*structure of arrays*): un array per sensore.
+- **Tre varianti** delle statistiche corrette a due passate (`src/layout.hpp/.cpp`, programma `layout <matrice> [csv] [varianti...]`):
+  1. `rows`: row-major letto per righe (la versione della pipeline, P1; in parallelo serve la riduzione su array);
+  2. `bycols`: row-major letto **colonna per colonna**: valori consecutivi di una colonna distano D double (800 B con D = 100, 4000 B con D = 500) → ogni valore in una cache line diversa, e con D = 500 quasi uno per pagina da 4 KB;
+  3. `colmajor`: copia column-major (trasposta, `to_column_major`) letta per colonne: ogni colonna contigua.
+  - Nelle versioni per colonne il parallelismo è **sulle colonne** (`omp for` su j): ogni thread possiede colonne intere → **nessuna riduzione**; ogni colonna è calcolata come in sequenziale (`omp simd` con `reduction` su somma, min, max).
+  - `transpose`: misura a parte il costo della conversione a column-major (parallela, a blocchi di 64 righe).
+- **Correttezza**: tutte le varianti uguali a `rows_seq` entro 5·10⁻¹⁴. ThreadSanitizer + Archer (static e dynamic,1): 0 avvisi. (Nella build TSan clang avvisa che a `-O1` non vettorizza i cicli `omp simd`: irrilevante, quella build non si misura.)
+- **Risultati** (mediane, static; `results/layout_d100.csv`, `results/layout_d500.csv`):
+
+  10⁶ × 500:
+
+  | variante | 1 thread | 2 | 4 | 8 | 16 | GB/s utili (16) |
+  |---|---|---|---|---|---|---|
+  | rows (AoS per righe) | 0,42 s (seq) / 0,47 | 0,27 | 0,19 | 0,155 | 0,165 | 49 |
+  | colmajor (SoA per colonne) | 0,88 s (seq) / 0,75 | 0,37 | 0,21 | 0,165 | **0,141** | 57 |
+  | bycols (AoS per colonne) | **19,8 s** (seq) / 19,7 | 10,4 | 3,63 | 2,40 | 2,09 | 3,8 |
+  | transpose (conversione) | 1,96 | 1,30 | 0,77 | 0,64 | 0,59 | — |
+
+  10⁶ × 100: rows 0,11–0,14 s seq, colmajor 0,11 s seq, **bycols 3,0 s seq** (~25× più lento); in parallelo (16) rows 0,04, colmajor 0,028, bycols 0,26 s.
+- **Interpretazione**:
+  - **Leggere per colonne una tabella per righe è disastroso**: 47× più lento con D = 500 (25× con D = 100). Ogni valore porta in cache una linea di 64 B di cui si usano 8 B (traffico ×8), e con D = 500 quasi ogni valore è in una pagina diversa (miss del TLB). Banda utile 0,4 GB/s contro 19.
+  - Curiosità: `bycols` scala **meglio** (9,5× con 16 thread) di `rows` (~3×). Non è limitato dalla banda ma dalla **latenza** (ogni accesso aspetta la RAM): più thread = più richieste in volo contemporaneamente. Resta comunque 13× più lento di `rows` in parallelo → altro esempio di "speedup alto ≠ codice veloce" (vedi P6).
+  - **Layout giusto per l'accesso giusto**: `colmajor` (dati per colonne letti per colonne) è veloce quanto `rows` in parallelo (stessa banda, ~57 GB/s): conta che l'accesso sia **contiguo**, non la direzione in sé.
+  - Sequenziale con D = 500 `colmajor` è 2× più lento di `rows` (con D = 100 sono uguali). **[ipotesi]** per colonne c'è un solo accumulatore vettoriale per somma/min/max, e ogni addizione aspetta la precedente (catena di dipendenze, latenza); per righe ci sono D accumulatori indipendenti. In parallelo la differenza sparisce perché il limite diventa la RAM. Da verificare (es. più accumulatori, `perf`).
+  - **La trasposizione costa** 4–5 volte un calcolo delle statistiche (1,96 s seq, 0,59 s con 16 thread): conviene solo se i dati si usano molte volte per colonne.
+- **[deciso] la pipeline resta row-major (AoS)**: z-score, covarianza (prodotto per righe di Z) e proiezione lavorano per righe; le statistiche per righe con la riduzione su array sono veloci quanto la versione per colonne su dati column-major, senza il costo della trasposizione. Il column-major sarebbe naturale se i dati arrivassero per sensore: è il caso dei file ESA (una serie temporale per canale) → la conversione a righe si fa **una volta** nello script di preparazione, fuori dai tempi.
+
 ## Experimental setup
 
 ### Hardware
@@ -568,7 +600,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | decomposizione e sincronizzazione nella covarianza | critical / reduction / atomic / per colonne | `covariance` | fatto (P4) |
 | schedule e chunk | static, static,1, dynamic,1, dynamic,8, guided | `OMP_SCHEDULE` | fatto per la covarianza; **[da fare]** statistiche e z-score |
 | con / senza SIMD | `ENABLE_SIMD` | `build` vs `build-novec` | fatto (P6) |
-| accesso per righe / per colonne, AoS / SoA | layout | **[da fare]** | |
+| accesso per righe / per colonne, AoS / SoA | layout | `layout` | fatto (P7) |
 | banda e picco | STREAM, frequenze | **[da fare]** | |
 | weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
 | cache (extra) | `perf` | **[da fare]** | |

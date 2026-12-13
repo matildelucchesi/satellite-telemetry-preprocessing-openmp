@@ -1,0 +1,58 @@
+N=1000000 D=500 threads=1 schedule=static,0
+rows_seq           median 0.4227 s  mean 0.4317 s  std 0.0247 s  min 0.4155 s  max 0.4751 s  (5 runs)
+                   18.9 GB/s   max relative difference vs rows_seq 0.00e+00
+bycols_seq         median 19.8104 s  mean 19.3921 s  std 1.0045 s  min 18.0311 s  max 20.3104 s  (5 runs)
+                   0.4 GB/s   max relative difference vs rows_seq 4.65e-14
+colmajor_seq       median 0.8787 s  mean 0.8318 s  std 0.1031 s  min 0.6898 s  max 0.9441 s  (5 runs)
+                   9.1 GB/s   max relative difference vs rows_seq 4.65e-14
+== threads 1
+N=1000000 D=500 threads=1 schedule=static,0
+rows_par           median 0.4686 s  mean 0.4686 s  std 0.0430 s  min 0.4156 s  max 0.5162 s  (5 runs)
+                   17.1 GB/s   max relative difference vs rows_seq 0.00e+00
+bycols_par         median 19.6808 s  mean 17.8529 s  std 3.3792 s  min 13.3565 s  max 21.2270 s  (5 runs)
+                   0.4 GB/s   max relative difference vs rows_seq 4.65e-14
+colmajor_par       median 0.7465 s  mean 0.7544 s  std 0.0738 s  min 0.6612 s  max 0.8559 s  (5 runs)
+                   10.7 GB/s   max relative difference vs rows_seq 4.65e-14
+transpose          median 1.9612 s  mean 2.0138 s  std 0.1433 s  min 1.8991 s  max 2.2482 s  (5 runs)
+                   4.1 GB/s   max relative difference vs rows_seq 0.00e+00
+== threads 2
+N=1000000 D=500 threads=2 schedule=static,0
+rows_par           median 0.2722 s  mean 0.2963 s  std 0.0567 s  min 0.2541 s  max 0.3952 s  (5 runs)
+                   29.4 GB/s   max relative difference vs rows_seq 4.90e-14
+bycols_par         median 10.4313 s  mean 10.1519 s  std 0.5963 s  min 9.2969 s  max 10.6920 s  (5 runs)
+                   0.8 GB/s   max relative difference vs rows_seq 4.65e-14
+colmajor_par       median 0.3727 s  mean 0.3721 s  std 0.0053 s  min 0.3657 s  max 0.3799 s  (5 runs)
+                   21.5 GB/s   max relative difference vs rows_seq 4.65e-14
+transpose          median 1.2978 s  mean 1.2213 s  std 0.2189 s  min 0.8586 s  max 1.4128 s  (5 runs)
+                   6.2 GB/s   max relative difference vs rows_seq 0.00e+00
+== threads 4
+N=1000000 D=500 threads=4 schedule=static,0
+rows_par           median 0.1923 s  mean 0.1921 s  std 0.0208 s  min 0.1716 s  max 0.2244 s  (5 runs)
+                   41.6 GB/s   max relative difference vs rows_seq 4.44e-14
+bycols_par         median 3.6337 s  mean 3.7286 s  std 0.2476 s  min 3.5117 s  max 4.1113 s  (5 runs)
+                   2.2 GB/s   max relative difference vs rows_seq 4.65e-14
+colmajor_par       median 0.2123 s  mean 0.2211 s  std 0.0148 s  min 0.2086 s  max 0.2395 s  (5 runs)
+                   37.7 GB/s   max relative difference vs rows_seq 4.65e-14
+transpose          median 0.7716 s  mean 0.7782 s  std 0.0423 s  min 0.7334 s  max 0.8479 s  (5 runs)
+                   10.4 GB/s   max relative difference vs rows_seq 0.00e+00
+== threads 8
+N=1000000 D=500 threads=8 schedule=static,0
+rows_par           median 0.1555 s  mean 0.1546 s  std 0.0034 s  min 0.1496 s  max 0.1586 s  (5 runs)
+                   51.5 GB/s   max relative difference vs rows_seq 5.02e-14
+bycols_par         median 2.4018 s  mean 2.4205 s  std 0.0691 s  min 2.3483 s  max 2.5302 s  (5 runs)
+                   3.3 GB/s   max relative difference vs rows_seq 4.65e-14
+colmajor_par       median 0.1654 s  mean 0.1647 s  std 0.0034 s  min 0.1612 s  max 0.1694 s  (5 runs)
+                   48.4 GB/s   max relative difference vs rows_seq 4.65e-14
+transpose          median 0.6443 s  mean 0.6730 s  std 0.0866 s  min 0.5970 s  max 0.8089 s  (5 runs)
+                   12.4 GB/s   max relative difference vs rows_seq 0.00e+00
+== threads 16
+N=1000000 D=500 threads=16 schedule=static,0
+rows_par           median 0.1650 s  mean 0.1655 s  std 0.0054 s  min 0.1591 s  max 0.1730 s  (5 runs)
+                   48.5 GB/s   max relative difference vs rows_seq 4.98e-14
+bycols_par         median 2.0873 s  mean 2.0753 s  std 0.0333 s  min 2.0293 s  max 2.1159 s  (5 runs)
+                   3.8 GB/s   max relative difference vs rows_seq 4.65e-14
+colmajor_par       median 0.1412 s  mean 0.1423 s  std 0.0028 s  min 0.1401 s  max 0.1471 s  (5 runs)
+                   56.6 GB/s   max relative difference vs rows_seq 4.65e-14
+transpose          median 0.5928 s  mean 0.6068 s  std 0.0335 s  min 0.5675 s  max 0.6463 s  (5 runs)
+                   13.5 GB/s   max relative difference vs rows_seq 0.00e+00
+results in results/tmp_ignore.csv
