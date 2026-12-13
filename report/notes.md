@@ -524,6 +524,31 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - **La trasposizione costa** 4–5 volte un calcolo delle statistiche (1,96 s seq, 0,59 s con 16 thread): conviene solo se i dati si usano molte volte per colonne.
 - **[deciso] la pipeline resta row-major (AoS)**: z-score, covarianza (prodotto per righe di Z) e proiezione lavorano per righe; le statistiche per righe con la riduzione su array sono veloci quanto la versione per colonne su dati column-major, senza il costo della trasposizione. Il column-major sarebbe naturale se i dati arrivassero per sensore: è il caso dei file ESA (una serie temporale per canale) → la conversione a righe si fa **una volta** nello script di preparazione, fuori dai tempi.
 
+### P8 – Schedule e chunk sugli stadi di memoria (statistiche, z-score, min-max) **[deciso]**
+- **Cosa**: stesso codice (`schedule(runtime)`), 9 valori di `OMP_SCHEDULE` × 8 e 16 thread, 10⁶ × 500. Script `scripts/run_schedules.sh` (thread in `THREADS`, default "8 16"). Statistiche dal programma `layout` (`rows_par` = la versione della pipeline, `colmajor_par` = divisione per colonne, P7); normalizzazione a regime dal programma `normalize`. CSV: `results/schedules_stats_d500.csv`, `results/schedules_normalize_d500.csv`.
+- **Risultati** (mediane in secondi):
+
+  | schedule | stats rows 8 / 16 | stats colmajor 8 / 16 | z-score 8 / 16 | min-max 8 / 16 |
+  |---|---|---|---|---|
+  | static | 0,149 / 0,129 | 0,163 / 0,148 | 0,153 / 0,162 | 0,145 / 0,157 |
+  | static,1 | **0,202 / 0,201** | 0,168 / 0,169 | **0,204 / 0,188** | **0,187 / 0,184** |
+  | static,64 | 0,145 / 0,152 | 0,166 / 0,175 | 0,151 / 0,163 | 0,151 / 0,158 |
+  | static,4096 | 0,149 / 0,153 | **0,849 / 0,772** | 0,148 / 0,158 | 0,156 / 0,158 |
+  | dynamic,1 | 0,177 / 0,147 | 0,166 / 0,129 | 0,175 / 0,168 | 0,174 / 0,162 |
+  | dynamic,64 | 0,134 / 0,122 | 0,162 / 0,159 | 0,145 / 0,153 | 0,143 / 0,147 |
+  | dynamic,4096 | 0,134 / 0,128 | **0,830 / 0,790** | 0,150 / 0,145 | 0,147 / 0,150 |
+  | guided | 0,140 / 0,132 | 0,161 / 0,137 | 0,144 / 0,144 | 0,146 / 0,168 |
+  | guided,64 | 0,139 / 0,134 | 0,161 / 0,164 | 0,146 / 0,155 | 0,156 / 0,172 |
+
+- **Interpretazione**:
+  - **Per i cicli sulle righe (N = 10⁶ iterazioni uguali) lo schedule conta poco**: quasi tutti tra 0,13 e 0,16 s, differenze vicine al rumore (dev. std 0,002–0,01 s). Il limite è la banda della RAM, non la distribuzione del lavoro. `dynamic,64` / `guided` sono di poco i migliori (compensano P/E core), ma non abbastanza da cambiare la scelta.
+  - **`static,1` è il peggiore (+30–40 %)**: ogni thread prende una riga ogni 8 o 16 → il **prefetch** dell'hardware (che indovina letture consecutive) funziona peggio, ogni thread salta 32–64 KB alla volta e cambia pagina spesso. Nello z-score, in più, una riga è 4000 B (non un multiplo di 64) → due thread vicini scrivono sulla **stessa cache line** al confine tra righe = **false sharing** sulle scritture.
+  - **`dynamic,1` costa** (+20 % a 8 thread): 10⁶ richieste di lavoro alla coda condivisa (operazioni atomiche); con chunk 64 il costo sparisce (15 600 richieste).
+  - **Chunk troppo grande = niente parallelismo**: con la divisione per colonne ci sono solo D = 500 iterazioni; con chunk 4096 > 500 **un solo thread fa tutto** → 0,8 s, cioè il tempo sequenziale (P7). Regola: numero di chunk ≫ numero di thread.
+  - Il sequenziale (non dipende dallo schedule) varia tra 0,39 e 0,62 s nelle stesse misure → il rumore della macchina è dello stesso ordine delle differenze tra schedule "ragionevoli".
+  - Proiezione PCA: non misurata qui (la pipeline fissa lo schedule da sola); il ciclo ha la stessa forma dello z-score (righe uguali, memoria), quindi ci si aspetta lo stesso comportamento.
+- **[deciso]** pipeline: `static` (chunk di default = N / thread) per statistiche, normalizzazione e proiezione: semplice, senza costi di coda, al livello dei migliori; `dynamic,8` resta per la covarianza (lavoro sbilanciato, P4). Confronto con la covarianza: lo schedule conta **quando il lavoro per iterazione è diverso** (triangolo) o il calcolo domina, non negli stadi limitati dalla memoria.
+
 ## Experimental setup
 
 ### Hardware
@@ -598,7 +623,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | strategie di riduzione e false sharing | 7 varianti × thread | `reduction_variants` | fatto (P2) |
 | first touch | output nuovo / già scritto | `normalize` | fatto (P3) |
 | decomposizione e sincronizzazione nella covarianza | critical / reduction / atomic / per colonne | `covariance` | fatto (P4) |
-| schedule e chunk | static, static,1, dynamic,1, dynamic,8, guided | `OMP_SCHEDULE` | fatto per la covarianza; **[da fare]** statistiche e z-score |
+| schedule e chunk | static, static,1, dynamic,1, dynamic,8, guided (+ chunk 64, 4096) | `OMP_SCHEDULE`, `scripts/run_schedules.sh` | fatto (P4 covarianza, P8 statistiche e normalizzazione) |
 | con / senza SIMD | `ENABLE_SIMD` | `build` vs `build-novec` | fatto (P6) |
 | accesso per righe / per colonne, AoS / SoA | layout | `layout` | fatto (P7) |
 | banda e picco | STREAM, frequenze | **[da fare]** | |
@@ -626,13 +651,52 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 - Legge di **Amdahl** (quota degli stadi di memoria che cresce con i thread) e **Gustafson** (con il weak scaling).
 - Lettura dello speedup insieme ai tempi assoluti (P6: senza SIMD lo speedup sembra migliore solo perché il sequenziale è più lento).
 
-## Results and analysis — ipotesi da verificare
-- **[ipotesi]** Matrice (800 MB) ≫ L3 (24 MiB): ogni passata legge dalla RAM → statistiche e normalizzazione limitate dalla banda di memoria; la covarianza (~D operazioni per elemento letto) più compute-bound → scala meglio.
-- **[ipotesi]** Con schedule `static` e porzioni uguali, i thread sugli E-core finiscono dopo → squilibrio di carico; `dynamic`/`guided` potrebbero aiutare.
-- **[ipotesi]** Power iteration (matrice D × D, D ≈ 76-100) troppo piccola per beneficiare dei thread → Amdahl + overhead delle barriere.
+## Results and analysis — osservazioni per la relazione
+Messaggi principali emersi da P1–P7, già pronti per le sezioni "Results" e "Discussion". I numeri sono di sessioni diverse: **[da fare]** sostituirli con quelli delle misure finali (fase 7).
+
+### Le ipotesi iniziali: cosa è stato verificato
+- **Statistiche e normalizzazione limitate dalla banda di memoria** → **confermato**. Con 8–16 thread arrivano entrambe a ~50–57 GB/s e smettono di migliorare (statistiche 3–4×, z-score ~3×, P1/P3/P7); SIMD in parallelo non dà nulla (P6).
+- **Covarianza più vicina al limite di calcolo, scala meglio** → **confermato**: 5,6× con 16 thread nella pipeline; SIMD vale 2,4× anche in sequenziale e resta ~2× in parallelo (P4, P6).
+- **Squilibrio con `static` dovuto agli E-core** → **confermato in parte**: nella covarianza `dynamic` è meglio di `static` (1,75 contro 2,04 s per `par_critical`; 2,65 contro 4,83 s per `par_cols`, P4). Nella divisione per colonne si somma anche lo squilibrio del triangolo (le prime colonne hanno più lavoro).
+- **Power iteration troppo piccola per i thread** → **confermato**: con D = 500 è ~1 ms in sequenziale; in parallelo le barriere a ogni iterazione costano quanto il calcolo (1,8× al massimo, a volte più lenta, P5).
+
+### Osservazioni trasversali (per "Discussion")
+1. **Il limite di ogni stadio decide quanto aiutano thread e SIMD** (base per il roofline):
+   - stadi di **memoria** (statistiche, z-score, proiezione): pochi flop per byte letto → saturano la RAM con 4–8 thread; SIMD e thread oltre quel punto non servono;
+   - stadio di **calcolo** (covarianza, ~D flop per valore letto): thread e SIMD si **moltiplicano**.
+   - Con la pipeline: la covarianza è ~90 % del tempo sequenziale, quindi lo speedup totale (5,2× con 16 thread) segue quello della covarianza; ma con molti thread la quota degli stadi di memoria **cresce** → effetto di **Amdahl**: la parte che non scala diventa sempre più importante.
+2. **Lo speedup da solo inganna; va letto insieme al tempo assoluto**. Due casi misurati:
+   - senza SIMD lo speedup dei thread è più alto (5,7× contro 4,2× a 8 thread) solo perché il sequenziale è più lento (P6);
+   - leggere la tabella per colonne (`bycols`) ha speedup 9,5× ma resta 13× più lento della versione giusta (P7).
+   - Codice più lento è meno limitato dalla memoria (o è limitato dalla latenza, che più thread nascondono) → "scala meglio". Per questo in relazione: sempre tempi assoluti + speedup, e il riferimento sequenziale è il **miglior** codice sequenziale (con SIMD, senza runtime OpenMP).
+3. **L'ordine di accesso alla memoria conta più di thread e SIMD**: leggere per colonne una tabella per righe è 47× più lento (D = 500, P7), molto più di quanto si guadagna con 16 thread. Conta che l'accesso sia **contiguo** (cache line usate per intero, prefetch, vettori con load contigui), non la direzione: con i dati per colonne la lettura per colonne è veloce come quella per righe. La trasposizione però costa 4–5 volte le statistiche.
+4. **Sincronizzazione: il costo dipende da quante volte la si fa, non da quale costrutto**:
+   - riduzione con `reduction`, somme private + `critical`, somme private + `atomic` alla fine → tempi uguali (una sincronizzazione per thread);
+   - `atomic` a ogni elemento → ~90× più lento (P2); nella covarianza `par_atomic` volutamente lenta;
+   - per la covarianza (matrice D × D privata per thread) `critical` e `reduction` sono uguali: la fusione finale è piccola rispetto al calcolo (P4).
+5. **False sharing**: accumulatori condivisi in un array "interleaved" (thread vicini sulla stessa cache line) → ~35× più lento delle somme private; con padding a 64 byte il problema sparisce (P2). TSan non lo vede: non è una race, si vede solo misurando.
+6. **Prima scrittura (first touch)**: la prima volta che si scrive un output nuovo, il sistema deve assegnare le pagine (page fault) → la normalizzazione su output nuovo è ~3,7× più lenta che a regime (1,65 contro 0,45 s seq, P3). In una pipeline reale conviene allocare gli output una volta e riusarli; nelle misure va dichiarato quale caso si misura.
+7. **Divisione del lavoro: per righe con riduzione o per colonne senza riduzione?**
+   - Statistiche: per righe + `reduction` su array e per colonne (dati column-major) danno la stessa velocità in parallelo (P7).
+   - Covarianza: per colonne (`par_cols`) è esatta (uguale al sequenziale) ma più lenta (2,65 contro 1,75 s) per le barriere tra blocchi di righe e lo squilibrio del triangolo (P4).
+   - Lezione: meno sincronizzazioni + lavoro bilanciato > evitare la riduzione a tutti i costi.
+8. **Schedule**: negli stadi regolari e di memoria lo schedule conta poco (differenze ~10 %, vicine al rumore), tranne i casi estremi: `static,1` (+30–40 %, prefetch e false sharing), `dynamic,1` (+20 %, costo della coda) e chunk più grande del lavoro (un solo thread lavora, P8); `dynamic` aiuta dove il lavoro è sbilanciato (triangolo della covarianza) o i core sono diversi (P/E). Attenzione al default di libgomp con `schedule(runtime)` senza `OMP_SCHEDULE`: `dynamic,1`, che rallentava le statistiche fino a 1,26–1,5× invece di 4× (P1).
+9. **Precisione e ordine delle somme**: in parallelo cambia l'ordine delle somme → differenze ~10⁻¹⁴ dal sequenziale, attese e accettabili; dove ogni elemento è calcolato allo stesso modo (normalizzazione, `par_cols`, 1 thread) il risultato è **identico bit per bit**. Le scelte numeriche (double, due passate corrette, D3) contano molto più del parallelismo per l'accuratezza.
+10. **Hyperthreading e 16 thread**: da 8 a 16 thread i miglioramenti sono piccoli o nulli negli stadi di memoria (a volte peggiorano: statistiche 0,155 → 0,165 s); con 16 thread su 16 thread hardware un thread sospeso dal sistema blocca tutti alla barriera (valori anomali della power iteration). In relazione: dichiarare 6P + 4E, hyperthreading sui P-core, WSL 2.
+11. **Metodo**: ThreadSanitizer + Archer ha richiesto un'opzione per evitare un falso allarme di libomp, e un test con una race voluta per fidarsi dello strumento (fase 4); `-fno-tree-vectorize` da solo non spegne SIMD con `-fopenmp` (P6). Entrambi sono esempi di "verificare gli strumenti prima di fidarsi dei risultati".
+
+### Possibili figure per la relazione
+- speedup per stadio con 1–16 thread, D = 100 e 500 (P5) con la retta ideale;
+- GB/s per stadio contro la banda STREAM (**[da fare]**) → mostra la saturazione;
+- quota di tempo per stadio con più thread (Amdahl);
+- barre: varianti di riduzione e false sharing (P2), schedule della covarianza (P4);
+- con / senza SIMD per stadio (P6), con 1 e 8 thread;
+- layout: rows / colmajor / bycols, tempi in scala logaritmica (P7);
+- roofline con gli stadi come punti (**[da fare]**).
 
 ## Discussion
-- (da riempire con i risultati)
+- Struttura proposta: (1) limite di ogni stadio e roofline; (2) Amdahl sulla pipeline; (3) speedup contro tempo assoluto; (4) sincronizzazione e false sharing; (5) limiti dell'ambiente (WSL 2, P/E core, rumore); (6) lezioni apprese. Contenuti: vedi "osservazioni trasversali" sopra.
+- **[da fare]** Gustafson con il weak scaling, se fatto.
 
 ## Conclusions
 - (da riempire)
