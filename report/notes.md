@@ -204,7 +204,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Risultato identico **bit per bit** alla versione semplice (stesso ordine delle addizioni per ogni elemento di C).
 - **Processo (cosa abbiamo provato)**: prima versione a blocchi = **tiling della matrice C** in tessere T × T aggiornate con blocchi di righe (idea classica per tenere la tessera in L1). Risultato: **più lenta** della semplice (6,4 GFLOP/s con T = 16, 8,6 con T = 32, ~12 con T = 64-100 contro 13-14 della semplice), indipendentemente dal numero di righe per blocco (64-1024). Motivo: con D = 100 il triangolo di C occupa ~40 KB, cioè sta già quasi tutto nella L1 (48 KB) e certamente nella L2: non c'è niente da guadagnare in cache, mentre le tessere accorciano il ciclo interno (16-32 elementi = poche istruzioni SIMD + resto) e peggiorano la vettorizzazione. Il tiling di C servirebbe con D grande (migliaia di sensori). Poi provato il blocco **sulle righe** (2, 4, 8 righe insieme): 16,6 / 20,3 / 21,2 GFLOP/s → scelto 4 (quasi tutto il guadagno, codice semplice).
 - **Tempi** (sequenziale, 10⁶ × 100, seconda esecuzione, 3 prove): semplice **0,72–0,78 s (13–14 GFLOP/s)**, a blocchi **0,46–0,50 s (20–22 GFLOP/s)** → **~1,55×**.
-  - **[da fare]** picco teorico di un P-core (AVX2: 2 unità FMA × 4 double × 2 FLOP = 16 FLOP/ciclo × frequenza turbo) per il roofline; con ~4,5 GHz sarebbero ~70 GFLOP/s → siamo al ~30 %. Confermare la frequenza.
+  - Picco di un P-core: misurato 50 GFLOP/s a ~3,1 GHz (P10) → con D = 100 siamo al ~40 %.
 - **Validazione** (`scripts/validate_covariance.py`): contro `Z^T Z / N` di NumPy (Z da `StandardScaler`) differenza max 7,9·10⁻¹³; contro `numpy.corrcoef` 1,4·10⁻¹³; simmetrica esatta; diagonale = 1 (errore 1,4·10⁻¹³); riga e colonna della colonna costante esattamente 0. Sul gruppo 2-11 |correlazione| 0,72–0,88, gruppo contro altre colonne ≤ 0,003 → il gruppo costruito nei dati sintetici è ritrovato.
 
 ### D6 – Stadi 3b-3c: power iteration e proiezione PCA **[deciso]**
@@ -420,7 +420,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - `par_cols`: `dynamic,1` **1,8× meglio** di `static`: qui lo squilibrio viene dai dati (riga j del triangolo = D − j elementi). `static,1` (round robin) aiuta solo un po' perché non compensa i core diversi; `guided` dà blocchi grandi all'inizio, cioè proprio i j piccoli più pesanti → come `static`.
   - Anche con lo schedule migliore `par_cols` resta 1,5× più lenta di `par_critical`: costo della barriera a ogni tile (3900 tile) e kernel meno efficiente (una riga j per chiamata).
 - **[deciso]** per la pipeline: **`par_reduction`** (o `par_critical`, stesso tempo) con `schedule(dynamic,8)` come valore consigliato di `OMP_SCHEDULE` per questo stadio. Si sceglie `reduction` per semplicità del codice; `critical` resta nel confronto.
-- **[da fare]** peak FLOPS teorico (P-core AVX2: 2 FMA/ciclo × 4 double × 2 = 16 FLOP/ciclo) e frequenze reali, per dire quanto siamo lontani dal picco (sequenziale 23 GFLOP/s); roofline con la banda di STREAM.
+- Picco di calcolo: fatto in P10 (sequenziale 23 GFLOP/s = ~47 % del picco misurato di un core); **[da fare]** roofline.
 
 ### P5 – Stadi 3b-3c paralleli e pipeline completa **[deciso]**
 - **Prodotto scalare con SIMD in entrambe le versioni** (`dot` in `src/pca.cpp`, usato da mat-vec, quoziente di Rayleigh e proiezione):
@@ -577,10 +577,42 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   → conferma con un numero misurato la divisione degli stadi in "memoria" e "calcolo" (P5, P6): gli stadi di memoria non possono scalare oltre ~4× (55 GB/s / 14–17 GB/s di un core), che è proprio lo speedup osservato.
 - **[da fare]** roofline: serve il picco di calcolo (P-core AVX2: 2 FMA × 4 double × 2 = 16 FLOP/ciclo per core; frequenze reali) e l'intensità aritmetica di ogni stadio.
 
+### P10 – Picco di calcolo: teorico e misurato **[deciso]**
+- **Perché**: è il secondo "tetto" del roofline (accanto alla banda, P9) e dice quanto la covarianza è lontana dal massimo possibile.
+- **Picco teorico** (specifiche Intel i7-13620H: P-core base 2,4 GHz / turbo max 4,9 GHz; E-core base 1,8 / turbo max 3,6 GHz; Windows riporta 2400 MHz = base):
+  - P-core (Raptor Cove): 2 unità FMA a 256 bit → 2 FMA × 4 double × 2 FLOP = **16 FLOP/ciclo** in double con AVX2; senza SIMD 2 FMA × 1 double × 2 = **4 FLOP/ciclo**.
+  - E-core (Gracemont): unità a 128 bit → **8 FLOP/ciclo** con AVX2 **[ipotesi da letteratura, non verificato su questa macchina]**.
+  - Hyperthreading **non** aggiunge unità di calcolo: due thread sullo stesso core se le dividono.
+  - Totale al turbo massimo: 6 × 16 × 4,9 + 4 × 8 × 3,6 = **586 GFLOP/s** (limite di carta: il turbo massimo non vale con tutti i core attivi).
+- **Frequenza reale misurata**: piccolo programma con una catena di somme intere dipendenti (1 somma per ciclo; con un immediato `add $1` il processore "elimina" le somme e il conto non funziona, serve `add` tra registri): **~3,08 GHz con 1 thread**, 2,6–3,1 GHz con 6–16 thread. La CPU **non usa il turbo** (4,9 GHz) nemmeno con un solo core. **[ipotesi]** profilo energetico di Windows "Bilanciato" (letto con `powercfg`) e/o limiti del portatile; alimentatore collegato (verificato). **[da fare]** prima delle misure finali: profilo "Prestazioni elevate" / modalità prestazioni del portatile, poi rimisurare frequenza e picco, e dichiarare in relazione la frequenza effettiva.
+- **Picco misurato** (`src/peak_flops_main.cpp`, `peak_flops [iterazioni] [csv]`): ogni thread esegue 12 catene indipendenti di FMA su registri (servono ≥ 4 cicli di latenza × 2 unità = 8 catene per non misurare la latenza), con intrinsics (`_mm256_fmadd_pd` per AVX2, `_mm_fmadd_sd` per scalare) così il compilatore non può cambiare le istruzioni; verificato con `objdump` (12 `vfmadd…pd` su `ymm`, 12 `vfmadd…sd`). TSan: 0 avvisi. `results/peak_flops.csv`:
+
+  | thread | 1 | 2 | 4 | 6 | 8 | 10 | 12 | 16 |
+  |---|---|---|---|---|---|---|---|---|
+  | AVX2 (migliore, GFLOP/s) | 50 | 99 | 199 | 244 | 258 | 416 | 456 | 346 |
+  | AVX2 (mediana) | 50 | 98 | 197 | 228 | 248 | 405 | 254 | 332 |
+  | scalare (mediana) | 12 | 24 | 48 | 57 | 62 | 104 | 108 | 95 |
+
+  - 1 core: **49–50 GFLOP/s** = 16 FLOP/ciclo × 3,08 GHz → conferma sia le 2 unità FMA sia la frequenza misurata. Scalare esattamente 1/4 (12,3): il guadagno massimo teorico di SIMD in double con AVX2 è **4×**.
+  - Lineare fino a 4 thread; poi irregolare (8 thread < 10 thread, mediana a 12 thread molto più bassa del migliore). **[ipotesi]** ogni thread ha lo **stesso lavoro**, quindi il tempo è quello del thread più lento: se Windows mette due thread sullo stesso P-core (hyperthreading) o un thread su un E-core, tutti lo aspettano; sotto WSL 2 la topologia vera è nascosta e il posizionamento cambia da una prova all'altra. Con 16 thread ci sono per forza coppie sullo stesso core → peggio di 10–12.
+  - **Picco pratico della macchina ≈ 400–450 GFLOP/s** (10–12 thread, prove migliori), cioè ~70–75 % del teorico al turbo massimo; per il roofline si usa il valore misurato per numero di thread.
+- **Dove sono gli stadi** (10⁶ × 500, covarianza = N·D·(D+1) ≈ 250,5 GFLOP; tempi P5/P6):
+
+  | caso | GFLOP/s | picco misurato corrispondente | frazione |
+  |---|---|---|---|
+  | covarianza seq con SIMD (10,8 s) | 23 | 50 (1 core AVX2) | **~47 %** |
+  | covarianza seq senza SIMD (26,0 s) | 9,6 | 12,3 (1 core scalare) | **~78 %** |
+  | covarianza 8 thread con SIMD (2,45 s) | 102 | ~250 | ~40 % |
+  | covarianza 16 thread con SIMD (1,97 s) | 127 | ~350 | ~36 % |
+  | statistiche, z-score, proiezione | < 5 | — | lontanissimi: limitati dalla memoria (P9) |
+
+  - Senza SIMD la covarianza è vicina al tetto scalare (78 %); con SIMD arriva solo a metà del tetto vettoriale → spiega perché SIMD dà **2,4× e non 4×** (P6). **[ipotesi]** cosa manca: il kernel a blocchi di 4 righe legge e riscrive C (load/store, non solo FMA), cicli corti vicino alla diagonale del triangolo, catene di dipendenza sugli elementi di C. Possibile miglioramento (extra): blocchi anche sulle colonne di C (micro-kernel tipo GEMM con più accumulatori in registro).
+- **Bilancio della macchina** (per il roofline): picco / banda ≈ 50 GFLOP/s / 14–20 GB/s per un core ≈ **3 FLOP/byte**; per la macchina intera ≈ 400 / 55–65 ≈ **6–7 FLOP/byte**. Uno stadio con meno operazioni per byte letto è limitato dalla memoria.
+
 ## Experimental setup
 
 ### Hardware
-- CPU: Intel Core i7-13620H (13ª gen.), architettura ibrida: **6 P-core** (con hyperthreading) + **4 E-core** = 10 core fisici, **16 thread** hardware. **[da fare]** confermare su ark.intel.com / Gestione attività e annotare frequenze base/turbo.
+- CPU: Intel Core i7-13620H (13ª gen.), architettura ibrida: **6 P-core** (con hyperthreading) + **4 E-core** = 10 core fisici, **16 thread** hardware. Frequenze (specifiche Intel): P-core 2,4 / 4,9 GHz, E-core 1,8 / 3,6 GHz (base / turbo max); **frequenza effettiva misurata ~3,1 GHz** (P10). Picco teorico 586 GFLOP/s, misurato ~400–450 GFLOP/s (1 core: 50).
 - WSL 2 riporta una topologia non reale ("8 core × 2 thread", hypervisor Microsoft): la distinzione P/E non è visibile da Linux → da dichiarare.
 - SIMD: SSE4.2, AVX, **AVX2**, **FMA**; nessun AVX-512 → 4 double (8 float) per istruzione vettoriale.
 - Cache (come riportate da WSL, valori approssimati): L1d 48 KiB per core, L3 24 MiB condivisa.
@@ -588,7 +620,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 
 ### Software
 - Repository, build e dati nel file system Linux di WSL 2 (`/home/...`), non in `/mnt/c`: l'accesso da WSL 2 al file system Windows passa da un layer di condivisione lento. **[deciso]**
-- Ubuntu su WSL 2 (Windows 11). **[da fare]** versione di Ubuntu (`lsb_release -a`) e del kernel WSL (`uname -r`).
+- **Ubuntu 26.04.1 LTS** su WSL 2, kernel **6.18.33.2-microsoft-standard-WSL2**; **Windows 11 Pro** 10.0.26300; profilo energetico "Bilanciato" (da cambiare per le misure finali, P10).
 - Compilatori: **g++ 15.2.0** (Ubuntu 15.2.0-16ubuntu1), **clang++ 21.1.8** (Ubuntu, LLVM 21) con `-fopenmp`; Archer disponibile in `/usr/lib/llvm-21/lib/libarcher.so`.
 - **CMake 4.2.3**.
 - Python 3 con **NumPy 2.3.5**, **pandas 2.3.3**, **scikit-learn 1.7.2** (validazione e grafici).
@@ -655,7 +687,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | con / senza SIMD | `ENABLE_SIMD` | `build` vs `build-novec` | fatto (P6) |
 | accesso per righe / per colonne, AoS / SoA | layout | `layout` | fatto (P7) |
 | banda di memoria | kernel STREAM, thread 1–16 | `bandwidth` | fatto (P9) |
-| picco di calcolo | frequenze, FLOP/ciclo | **[da fare]** | |
+| picco di calcolo | FMA AVX2 / scalare, thread 1–16, frequenza | `peak_flops` | fatto (P10) |
 | weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
 | cache (extra) | `perf` | **[da fare]** | |
 - Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.
@@ -668,7 +700,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
   - core diversi (P/E, hyperthreading) → squilibrio con `static` oltre 4-8 thread (P4);
   - con 16 thread su 16 thread hardware un thread sospeso dal sistema blocca tutti alla barriera (mediana anomala della power iteration in P6).
 - **Protocollo per le misure finali** **[da fare]**:
-  1. alimentatore collegato, profilo di prestazioni massimo di Windows, altre applicazioni chiuse;
+  1. alimentatore collegato, profilo di prestazioni massimo di Windows (oggi "Bilanciato": la CPU resta a ~3,1 GHz, P10), altre applicazioni chiuse; misurare la frequenza prima e dopo;
   2. un unico script che lancia **tutte** le misure di fila nella stessa sessione (stesse condizioni per tabelle e grafici);
   3. CSV in `results/final/`, più un file con data, versione del codice (commit), compilatore e flag;
   4. eventualmente più ripetizioni (es. 10) per le misure con deviazione standard alta;

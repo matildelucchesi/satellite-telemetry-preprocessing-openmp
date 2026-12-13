@@ -1,0 +1,30 @@
+== threads 1
+threads=1, 100000000 iterations x 12 FMA chains per thread
+avx2    best    50.4 GFLOP/s  median    50.1 GFLOP/s  (50.1 per thread; median 0.1917 s, std 0.0038 s)  check 48.000
+scalar  best    12.2 GFLOP/s  median    12.2 GFLOP/s  (12.2 per thread; median 0.1970 s, std 0.0016 s)  check 12.000
+== threads 2
+threads=2, 100000000 iterations x 12 FMA chains per thread
+avx2    best    99.0 GFLOP/s  median    98.1 GFLOP/s  (49.1 per thread; median 0.1957 s, std 0.0034 s)  check 48.000
+scalar  best    24.1 GFLOP/s  median    23.6 GFLOP/s  (11.8 per thread; median 0.2033 s, std 0.0056 s)  check 12.000
+== threads 4
+threads=4, 100000000 iterations x 12 FMA chains per thread
+avx2    best   198.7 GFLOP/s  median   197.4 GFLOP/s  (49.4 per thread; median 0.1945 s, std 0.0018 s)  check 48.000
+scalar  best    48.6 GFLOP/s  median    48.3 GFLOP/s  (12.1 per thread; median 0.1987 s, std 0.0007 s)  check 12.000
+== threads 8
+threads=8, 100000000 iterations x 12 FMA chains per thread
+avx2    best   258.3 GFLOP/s  median   248.4 GFLOP/s  (31.0 per thread; median 0.3092 s, std 0.0061 s)  check 48.000
+scalar  best    68.9 GFLOP/s  median    62.0 GFLOP/s  (7.7 per thread; median 0.3098 s, std 0.0211 s)  check 12.000
+== threads 16
+threads=16, 100000000 iterations x 12 FMA chains per thread
+avx2    best   346.3 GFLOP/s  median   331.5 GFLOP/s  (20.7 per thread; median 0.4633 s, std 0.0155 s)  check 48.000
+scalar  best    98.9 GFLOP/s  median    95.3 GFLOP/s  (6.0 per thread; median 0.4030 s, std 0.0105 s)  check 12.000
+results in results/peak_flops.csv
+threads=6, 100000000 iterations x 12 FMA chains per thread
+avx2    best   244.1 GFLOP/s  median   228.1 GFLOP/s  (38.0 per thread; median 0.2526 s, std 0.0115 s)  check 48.000
+scalar  best    60.8 GFLOP/s  median    56.6 GFLOP/s  (9.4 per thread; median 0.2542 s, std 0.0099 s)  check 12.000
+threads=10, 100000000 iterations x 12 FMA chains per thread
+avx2    best   416.5 GFLOP/s  median   405.1 GFLOP/s  (40.5 per thread; median 0.2370 s, std 0.0224 s)  check 48.000
+scalar  best   105.4 GFLOP/s  median   104.3 GFLOP/s  (10.4 per thread; median 0.2300 s, std 0.0043 s)  check 12.000
+threads=12, 100000000 iterations x 12 FMA chains per thread
+avx2    best   456.5 GFLOP/s  median   253.7 GFLOP/s  (21.1 per thread; median 0.4540 s, std 0.1940 s)  check 48.000
+scalar  best   135.9 GFLOP/s  median   108.4 GFLOP/s  (9.0 per thread; median 0.2656 s, std 0.0627 s)  check 12.000
