@@ -25,6 +25,20 @@ void colsum_local_critical(const Matrix& X, double* out);
 // add to different columns at the same time).
 void colsum_local_atomic(const Matrix& X, double* out);
 
+// Lock granularity: the same local arrays, combined with explicit OpenMP locks (omp_lock_t).
+//   lock_coarse  ONE lock protects the whole result: a thread adds its D values while holding it
+//                (same behaviour as the critical section above, written with a lock)
+//   lock_fine    one lock PER COLUMN: a thread locks only the column it is adding to, so threads
+//                can combine different columns at the same time. Each thread starts from a
+//                different column (rotated by thread number) so they do not queue on column 0.
+//   lock_every   one lock per column, taken for EVERY addition in the main loop (fine-grained and
+//                frequent: N * D lock/unlock pairs, like atomic_every but with locks)
+// Each lock sits in its own 64-byte cache line, so false sharing between locks does not mix
+// with the cost of locking.
+void colsum_lock_coarse(const Matrix& X, double* out);
+void colsum_lock_fine(const Matrix& X, double* out);
+void colsum_lock_every(const Matrix& X, double* out);
+
 // Deliberately slow: every single addition in the main loop is atomic on the shared result.
 // N * D atomic operations on D shared values -> heavy contention.
 void colsum_atomic_every(const Matrix& X, double* out);

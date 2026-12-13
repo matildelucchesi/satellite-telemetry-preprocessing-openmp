@@ -177,3 +177,106 @@ void colsum_shared_padded(const Matrix& X, double* out) {
     const std::size_t S = (X.cols + per_line - 1) / per_line * per_line;   // round up
     colsum_shared(X, out, S, 1, S * T);
 }
+
+namespace {
+
+// One lock per 64-byte cache line (alignas pads the struct to 64 bytes).
+struct alignas(64) PaddedLock {
+    omp_lock_t lock;
+};
+
+// D locks, initialised here and destroyed when the object goes out of scope.
+class ColumnLocks {
+public:
+    explicit ColumnLocks(std::size_t n) : locks_(n) {
+        for (PaddedLock& l : locks_) omp_init_lock(&l.lock);
+    }
+    ~ColumnLocks() {
+        for (PaddedLock& l : locks_) omp_destroy_lock(&l.lock);
+    }
+    ColumnLocks(const ColumnLocks&) = delete;
+    ColumnLocks& operator=(const ColumnLocks&) = delete;
+    omp_lock_t* operator[](std::size_t j) { return &locks_[j].lock; }
+
+private:
+    std::vector<PaddedLock> locks_;
+};
+
+}  // namespace
+
+void colsum_lock_coarse(const Matrix& X, double* out) {
+    const std::size_t N = X.rows;
+    const std::size_t D = X.cols;
+    const double* __restrict x = X.data.get();
+    std::fill(out, out + D, 0.0);
+    ColumnLocks lock(1);   // one lock for the whole result
+    #pragma omp parallel
+    {
+        std::vector<double> local(D, 0.0);
+        double* __restrict l = local.data();
+
+        #pragma omp for schedule(runtime) nowait
+        for (std::size_t i = 0; i < N; ++i) {
+            const double* __restrict row = x + i * D;
+            OMP_SIMD
+            for (std::size_t j = 0; j < D; ++j) {
+                l[j] += row[j];
+            }
+        }
+
+        omp_set_lock(lock[0]);
+        for (std::size_t j = 0; j < D; ++j) {
+            out[j] += l[j];
+        }
+        omp_unset_lock(lock[0]);
+    }
+}
+
+void colsum_lock_fine(const Matrix& X, double* out) {
+    const std::size_t N = X.rows;
+    const std::size_t D = X.cols;
+    const double* __restrict x = X.data.get();
+    std::fill(out, out + D, 0.0);
+    ColumnLocks lock(D);   // one lock per column
+    #pragma omp parallel
+    {
+        std::vector<double> local(D, 0.0);
+        double* __restrict l = local.data();
+
+        #pragma omp for schedule(runtime) nowait
+        for (std::size_t i = 0; i < N; ++i) {
+            const double* __restrict row = x + i * D;
+            OMP_SIMD
+            for (std::size_t j = 0; j < D; ++j) {
+                l[j] += row[j];
+            }
+        }
+
+        // thread t starts at column t * D / T and wraps around
+        const std::size_t T = std::size_t(omp_get_num_threads());
+        const std::size_t first = std::size_t(omp_get_thread_num()) * D / T;
+        for (std::size_t k = 0; k < D; ++k) {
+            const std::size_t j = (first + k) % D;
+            omp_set_lock(lock[j]);
+            out[j] += l[j];
+            omp_unset_lock(lock[j]);
+        }
+    }
+}
+
+void colsum_lock_every(const Matrix& X, double* out) {
+    const std::size_t N = X.rows;
+    const std::size_t D = X.cols;
+    const double* __restrict x = X.data.get();
+    std::fill(out, out + D, 0.0);
+    ColumnLocks lock(D);
+    #pragma omp parallel for schedule(runtime)
+    for (std::size_t i = 0; i < N; ++i) {
+        const double* __restrict row = x + i * D;
+        for (std::size_t j = 0; j < D; ++j) {
+            omp_set_lock(lock[j]);
+            out[j] += row[j];
+            omp_unset_lock(lock[j]);
+        }
+    }
+}

@@ -4,7 +4,7 @@
 // Usage: reduction_variants <matrix file> [csv file] [variant ...]
 //   with no variant names, all variants are run.
 // Threads and schedule come from the environment: OMP_NUM_THREADS, OMP_SCHEDULE.
-// CSV columns: variant,threads,schedule,chunk,N,D,median,mean,std,min,max,max_rel_diff
+// CSV columns: variant,threads,schedule,chunk,N,D,median,mean,std,min,max,max_rel_diff,ci95,cpu_median
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -29,7 +29,10 @@ const Variant kVariants[] = {
     {"reduction", colsum_reduction},
     {"local_critical", colsum_local_critical},
     {"local_atomic", colsum_local_atomic},
+    {"lock_coarse", colsum_lock_coarse},
+    {"lock_fine", colsum_lock_fine},
     {"atomic_every", colsum_atomic_every},
+    {"lock_every", colsum_lock_every},
     {"shared_interleaved", colsum_shared_interleaved},
     {"shared_packed", colsum_shared_packed},
     {"shared_padded", colsum_shared_padded},
@@ -68,7 +71,7 @@ int main(int argc, char** argv) {
             f = std::fopen(csv.c_str(), "a");
             if (!f) throw std::runtime_error("cannot open " + csv);
             if (fresh) {
-                std::fprintf(f, "variant,threads,schedule,chunk,N,D,median,mean,std,min,max,max_rel_diff\n");
+                std::fprintf(f, "variant,threads,schedule,chunk,N,D,median,mean,std,min,max,max_rel_diff,ci95,cpu_median\n");
             }
         }
 
@@ -84,9 +87,9 @@ int main(int argc, char** argv) {
             print_timing(v.name, t);
             std::printf("%-18s max relative difference vs sequential %.2e\n", "", diff);
             if (f) {
-                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.3g\n", v.name, cfg.threads,
+                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.3g,%.6g,%.6g\n", v.name, cfg.threads,
                              cfg.schedule.c_str(), cfg.chunk, X.rows, X.cols, t.median, t.mean, t.stddev,
-                             t.min, t.max, diff);
+                             t.min, t.max, diff, t.ci95, t.cpu_median);
             }
         }
         if (f) std::fclose(f);

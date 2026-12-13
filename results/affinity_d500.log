@@ -1,0 +1,80 @@
+== 8 threads, none
+N=1000000 D=500 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.143667 s  std 0.001142  cpu    1.1516 s    2.7 %
+  zscore        0.150799 s  std 0.001644  cpu    1.1865 s    2.8 %
+  covariance    5.042781 s  std 0.109263  cpu   40.3487 s   93.2 %
+  power         0.000408 s  std 0.000014  cpu    0.0004 s    0.0 %
+  projection    0.073309 s  std 0.001171  cpu    0.5773 s    1.4 %
+  total         5.409617 s  std 0.110605  cpu   43.2867 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 8 threads, spread cores
+N=1000000 D=500 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.150978 s  std 0.024464  cpu    1.2125 s    6.4 %
+  zscore        0.153122 s  std 0.006823  cpu    1.1960 s    6.5 %
+  covariance    1.983427 s  std 0.101825  cpu   15.8609 s   84.2 %
+  power         0.000334 s  std 0.000043  cpu    0.0003 s    0.0 %
+  projection    0.075434 s  std 0.009591  cpu    0.6075 s    3.2 %
+  total         2.355884 s  std 0.136915  cpu   18.8118 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 8 threads, close cores
+N=1000000 D=500 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.180259 s  std 0.016175  cpu    1.3720 s    6.6 %
+  zscore        0.163702 s  std 0.022982  cpu    1.3016 s    6.0 %
+  covariance    2.272097 s  std 0.349320  cpu   18.1755 s   82.8 %
+  power         0.000376 s  std 0.000178  cpu    0.0004 s    0.0 %
+  projection    0.087722 s  std 0.008345  cpu    0.7038 s    3.2 %
+  total         2.743689 s  std 0.370410  cpu   21.8816 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 8 threads, close threads
+N=1000000 D=500 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.153175 s  std 0.017509  cpu    1.2421 s    5.9 %
+  zscore        0.153993 s  std 0.024246  cpu    1.2180 s    6.0 %
+  covariance    2.211399 s  std 0.251589  cpu   17.6940 s   85.6 %
+  power         0.000441 s  std 0.000202  cpu    0.0007 s    0.0 %
+  projection    0.074945 s  std 0.009249  cpu    0.6055 s    2.9 %
+  total         2.583136 s  std 0.284058  cpu   20.6667 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 16 threads, none
+N=1000000 D=500 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.190187 s  std 0.048426  cpu    2.9324 s    6.2 %
+  zscore        0.174021 s  std 0.043482  cpu    2.5947 s    5.7 %
+  covariance    2.217135 s  std 0.232087  cpu   35.3603 s   72.6 %
+  power         0.275962 s  std 0.140721  cpu    4.4183 s    9.0 %
+  projection    0.100941 s  std 0.024059  cpu    1.5338 s    3.3 %
+  total         3.054777 s  std 0.358441  cpu   48.1523 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 16 threads, spread cores
+N=1000000 D=500 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.204129 s  std 0.038396  cpu    3.1275 s    6.7 %
+  zscore        0.183039 s  std 0.027793  cpu    2.6672 s    6.1 %
+  covariance    2.274778 s  std 0.506530  cpu   36.3976 s   75.2 %
+  power         0.182273 s  std 0.058592  cpu    2.9391 s    6.0 %
+  projection    0.094601 s  std 0.017919  cpu    1.4731 s    3.1 %
+  total         3.025351 s  std 0.517823  cpu   47.9937 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 16 threads, close cores
+N=1000000 D=500 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.174513 s  std 0.047676  cpu    2.7815 s    6.2 %
+  zscore        0.172812 s  std 0.050133  cpu    2.6224 s    6.1 %
+  covariance    2.383313 s  std 0.330548  cpu   38.0680 s   84.6 %
+  power         0.040735 s  std 0.118432  cpu    0.6904 s    1.4 %
+  projection    0.085815 s  std 0.021218  cpu    1.3374 s    3.0 %
+  total         2.816099 s  std 0.491048  cpu   44.9183 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13
+== 16 threads, close threads
+N=1000000 D=500 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.205742 s  std 0.052072  cpu    3.0211 s    7.4 %
+  zscore        0.177018 s  std 0.042289  cpu    2.6158 s    6.3 %
+  covariance    2.365989 s  std 0.266068  cpu   37.8294 s   84.7 %
+  power         0.001583 s  std 0.030463  cpu    0.0604 s    0.1 %
+  projection    0.069352 s  std 0.036337  cpu    1.1438 s    2.5 %
+  total         2.792903 s  std 0.328263  cpu   44.5423 s
+  lambda1 = 8.596367102173   16 iterations   last change 1.5e-13

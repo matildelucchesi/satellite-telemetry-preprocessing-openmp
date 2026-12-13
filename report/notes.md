@@ -621,15 +621,89 @@ Fonti: copia del corso in `docs/Corso_B031290_B340_-_PARALLEL..._.3903383/` (dow
 - **Oltre le slide (approfondimenti, da tenere brevi in relazione)**: misura della frequenza con una catena di somme (solo strumento di verifica, non nel repository), spiegazioni con TLB / write-allocate / latenza della memoria / prefetch, ipotesi sugli E-core (8 FLOP/ciclo). Non aggiungono codice difficile; vanno presentati come osservazioni secondarie. Idee "extra" da **non** fare: micro-kernel tipo GEMM per la covarianza.
 - **Verifica** (2026-12-13, sulla copia in `docs/`): tutte le affermazioni sopra ricontrollate sul testo delle slide; corretta solo la pagina delle slide sull'affinità (13–18). La regola "ogni programma parallelo gira una volta sotto TSan prima delle misure" è nelle slide 7b ("Course projects: every parallel program runs once under TSan, before any timing"). Gli annunci del corso (Moodle) non contengono altre indicazioni sul mid-term.
 - **Richiesto dalle linee guida e ancora mancante** **[da fare]**:
-  1. **CPU time** (somma dei tempi dei thread) accanto al wall-clock (p. 41 "Performance metrics"). Come nelle slide 7c (p. 5–8): `clock()` restituisce il tempo di CPU di **tutti** i thread, compresi quelli che **girano a vuoto** in attesa (spin) → con thread perfetti CPU time ≈ sequenziale, in pratica più alto; la differenza misura l'overhead. Da misurare con `std::clock()` (o `getrusage`) **accanto** a `steady_clock`, mai al suo posto.
-  2. **32 thread** ("1, 2, 4, 8, 16, 32 threads (up to 2× physical cores)", p. 39): misurare anche 20 e 32 thread (oversubscription: 10 core fisici, 16 thread hardware) e commentare.
-  3. **Lock granularity** (fine vs coarse, p. 40): oggi c'è implicitamente (`atomic` per elemento = fine; `critical` sul blocco = grossolano, P2/P4); valutare una variante esplicita con `omp_lock_t` (es. un lock per riga di C contro uno solo) **[da decidere]**.
-  4. **Intervalli di confidenza** (p. 42 "median or mean with confidence intervals"): aggiungere a `timing.hpp` (es. IC al 95 % della media con t di Student, o min–max della mediana) e ai CSV.
+  1. ✅ fatto (P11). **CPU time** (somma dei tempi dei thread) accanto al wall-clock (p. 41 "Performance metrics"). Come nelle slide 7c (p. 5–8): `clock()` restituisce il tempo di CPU di **tutti** i thread, compresi quelli che **girano a vuoto** in attesa (spin) → con thread perfetti CPU time ≈ sequenziale, in pratica più alto; la differenza misura l'overhead. Da misurare con `std::clock()` (o `getrusage`) **accanto** a `steady_clock`, mai al suo posto.
+  2. ✅ fatto (P11). **32 thread** ("1, 2, 4, 8, 16, 32 threads (up to 2× physical cores)", p. 39): misurare anche 20 e 32 thread (oversubscription: 10 core fisici, 16 thread hardware) e commentare.
+  3. ✅ fatto (P11, varianti con `omp_lock_t`). **Lock granularity** (fine vs coarse, p. 40): oggi c'è implicitamente (`atomic` per elemento = fine; `critical` sul blocco = grossolano, P2/P4); valutare una variante esplicita con `omp_lock_t` (es. un lock per riga di C contro uno solo) **[da decidere]**.
+  4. ✅ fatto (P11). **Intervalli di confidenza** (p. 42 "median or mean with confidence intervals"): aggiungere a `timing.hpp` (es. IC al 95 % della media con t di Student, o min–max della mediana) e ai CSV.
   5. **Macchina scarica e frequenza** (p. 42 "Close unnecessary background processes; if possible disable CPU frequency scaling"): **è richiesto** (correzione di quanto detto in precedenza: non è solo buona pratica). Sotto Windows non si può fissare la frequenza da WSL: profilo "Prestazioni elevate", alimentatore, frequenza misurata e dichiarata (P10).
-  6. Affinità dei thread `OMP_PLACES` / `OMP_PROC_BIND` (lezione 7, p. 13–18): prova da fare (era già **[da decidere]** in fase 7).
-  7. Extra: `perf stat` (cache miss, IPC; lezione 7c) — su WSL 2 i contatori potrebbero non essere disponibili ("<not supported>", come nell'esempio delle slide su VM): verificare e, se mancano, dichiararlo.
+  6. ✅ provato (P11: nessun effetto affidabile sotto WSL). Affinità dei thread `OMP_PLACES` / `OMP_PROC_BIND` (lezione 7, p. 13–18): prova da fare (era già **[da decidere]** in fase 7).
+  7. Verificato: `perf` non disponibile in WSL (P11), **[da decidere]**. Extra: `perf stat` (cache miss, IPC; lezione 7c) — su WSL 2 i contatori potrebbero non essere disponibili ("<not supported>", come nell'esempio delle slide su VM): verificare e, se mancano, dichiararlo.
   8. Correttezza: "Proper handling of edge cases" (criteri, p. 48) → già coperto (colonne costanti, colonna ~10⁸, vettore nullo nella power iteration): elencarlo esplicitamente in relazione.
   9. Relazione: "Best configuration found", "superlinear speedup (if any)", "Comparison with theoretical expectations (Amdahl, Gustafson)", grafici con etichette, legende e didascalie (p. 39, 44, 47).
+
+### P11 – Richieste delle linee guida completate: tempo CPU, intervalli di confidenza, lock, 32 thread, affinità **[deciso]**
+Origine: confronto con le linee guida del mid-term (sezione "Confronto con le slide").
+- **Tempo CPU e intervallo di confidenza** (`src/timing.hpp`):
+  - ogni misura legge due orologi: `steady_clock` (tempo reale, da cui gli speedup) e `std::clock()` (tempo di CPU di **tutti** i thread, come nelle slide 7c); nella pipeline per ogni stadio (`StageTimer` in `pca_main.cpp`);
+  - **IC al 95 % della media** = t(n−1) · std / √n con t di Student (con 5 misure t = 2,776: l'intervallo è più largo di ±1,96 std/√n della normale, perché la std stessa è stimata con poche misure);
+  - nuove colonne `ci95`, `cpu_median` nei CSV di pipeline, covarianza e varianti di riduzione; stampati da tutti i programmi.
+- **Granularità dei lock** (`colsum_lock_coarse`, `colsum_lock_fine`, `colsum_lock_every` in `column_sums.cpp`, `omp_lock_t`, ogni lock nella sua cache line): TSan 0 avvisi. `results/locks_d100.csv` (10⁶ × 100, static):
+
+  | variante | 1 thread | 4 | 8 | 16 | 32 | CPU a 8 thread |
+  |---|---|---|---|---|---|---|
+  | reduction | 0,049 | 0,017 | 0,0155 | 0,016 | 0,041 | 0,13 s |
+  | critical (somme locali) | 0,061 | 0,020 | 0,0155 | 0,017 | 0,036 | 0,13 s |
+  | **lock grossolano** (1 lock) | 0,050 | 0,019 | 0,0152 | 0,017 | 0,032 | 0,13 s |
+  | **lock fine** (1 per colonna) | 0,052 | 0,018 | 0,0156 | 0,015 | 0,040 | 0,13 s |
+  | atomic a ogni somma | 0,65 | 1,88 | 1,45 | 1,45 | 1,43 | 11,4 s |
+  | **lock a ogni somma** | 1,51 | 4,50 | 2,63 | 2,07 | 2,41 | 21,0 s |
+
+  - **Grossolano e fine uguali**: la parte protetta è minuscola (D = 100 somme per thread, una volta) rispetto alla lettura della tabella → la granularità del lock conta solo se la sezione protetta è lunga o molto contesa. Lezione: prima **ridurre quante volte** si sincronizza, poi eventualmente la granularità.
+  - **Costo di un lock contro un `atomic`** anche senza concorrenza (1 thread): lock 30× e atomic 13× il ciclo normale (1,51 e 0,65 s contro 0,05). Con più thread peggiorano entrambi (le cache line dei risultati e dei lock rimbalzano tra i core); il lock resta ~2× l'atomic.
+  - **Tempo CPU**: le versioni buone usano ~0,13 s di CPU a 8 thread (≈ 8 × 0,016: tutti lavorano); `lock_every` brucia 21 s di CPU per 2,6 s reali → quasi tutto è attesa.
+  - **[ipotesi]** con 2 thread alcune varianti non migliorano rispetto a 1 (es. reduction 0,049 → 0,050): tempi brevi (~50 ms) e probabile posizionamento dei 2 thread sullo stesso core fisico sotto WSL; da ricontrollare nelle misure finali.
+- **32 thread (oversubscription)**: `scripts/run_threads.sh` ora usa 1, 2, 4, 8, 16, 32 (come nelle linee guida; altra lista con `THREADS="..."`). Pipeline 10⁶ × 500, solo parallela (`results/pipeline_d500_oversub.csv`, mediane in s, tra parentesi tempo CPU):
+
+  | stadio | 8 | 16 | 20 | 32 |
+  |---|---|---|---|---|
+  | covarianza | 2,21 (17,7) | 2,18 (34,9) | 2,30 (36,6) | **3,21** (51,3) |
+  | statistiche | 0,178 | 0,172 | 0,147 | 0,147 |
+  | z-score | 0,162 | 0,181 | 0,162 | 0,152 |
+  | power iteration | **0,0003** | 0,135 | 0,024 | 0,033 |
+  | proiezione | 0,090 | 0,089 | 0,096 | 0,123 |
+  | totale | **2,66** (21,1) | 2,87 (45,8) | 2,72 (42,1) | 3,66 (57,2) |
+
+  - **Miglior configurazione: 8 thread.** Oltre i 16 thread hardware il sistema deve alternare i thread sugli stessi processori (cambi di contesto): la covarianza (calcolo) peggiora del 45 % con 32.
+  - **La power iteration è lo stadio più sensibile**: ~300 iterazioni × 3 barriere; con più thread dei processori liberi, basta un thread sospeso per far aspettare tutti a ogni barriera → da 0,3 ms a 24–135 ms.
+  - **Il tempo CPU cresce, il tempo reale no**: covarianza 17,7 s di CPU con 8 thread, 34,9 con 16, 51 con 32 (il sequenziale è ~10,8 s). Con l'hyperthreading due thread si dividono un core: ognuno "consuma" tempo di CPU ma avanza a metà velocità; in più i thread che finiscono prima girano a vuoto (spin) in attesa. Il tempo CPU misura proprio questo **overhead**.
+  - Gli stadi di memoria non cambiano tra 8 e 32 thread (RAM già satura, P9).
+- **Affinità dei thread** (`OMP_PROC_BIND` / `OMP_PLACES`, lezione 7): `results/affinity_d500.csv`, pipeline parallela a 8 e 16 thread, totale in s:
+
+  | | nessuno | spread + cores | close + cores | close + threads |
+  |---|---|---|---|---|
+  | 8 thread | 2,48–2,54 (*) | 2,36 | 2,74 | 2,58 |
+  | 16 thread | 3,06 | 3,03 | 2,82 | 2,79 |
+
+  (*) La prima misura senza binding ha dato 5,41 s, con tutte e 5 le ripetizioni lente (4,99–5,24 s): un disturbo della macchina durato ~30 s; ripetuta due volte: 2,48 e 2,54 s. **Esempio concreto del perché servono macchina scarica e ripetizioni**.
+  - Differenze entro gli intervalli di confidenza (±0,13–0,6 s): **nessun effetto affidabile**. Motivo: con `OMP_DISPLAY_AFFINITY=true` si vede che OpenMP lega i thread alle CPU **virtuali** di WSL (es. `affinity 0-1`), ma Hyper-V/Windows sposta le CPU virtuali sui core veri come vuole, e la topologia vista da Linux (8 core × 2) non è quella reale (6P + 4E). Sulla nostra macchina l'affinità non si può controllare davvero; in più c'è un solo nodo NUMA, dove le slide dicono che il binding conta poco. **[deciso]** misure finali senza binding; in relazione: provato e spiegato.
+- **perf / contatori hardware** (extra "cache hit rate"): `perf` non è installato in WSL 2 e il pacchetto standard di Ubuntu non corrisponde al kernel Microsoft (serve compilarlo dai sorgenti del kernel WSL, con `sudo`); anche installato, Hyper-V potrebbe non esporre i contatori (come l'esempio "<not supported>" delle slide 7c su VM). **[deciso]** niente `perf` (dichiarato come limite in relazione); al suo posto **Valgrind Cachegrind** (simulazione della cache, slide 7c): vedi P12.
+
+### P12 – Cache simulata con Cachegrind (extra "cache hit rate") **[deciso]**
+- **Perché Cachegrind**: `perf` e i contatori hardware non sono disponibili in WSL 2 (P11). Valgrind Cachegrind (`sudo apt install valgrind`, versione 3.26.0) **simula** una cache: esegue il programma istruzione per istruzione e conta, per ogni funzione, letture, scritture e miss. Non misura i contatori veri (slide 7c: "Callgrind's cache numbers are a model").
+- **Cache simulata** (presa dalla CPU): L1 dati 48 KiB 12 vie, ultimo livello (LL) = L3 24 MiB 12 vie, linee da 64 B. **Solo due livelli**: la L2 reale (1,25 MiB per P-core) non è simulata, né il TLB né il prefetch hardware.
+- **Cosa**: le tre varianti sequenziali di P7 (`rows_seq`, `bycols_seq`, `colmajor_seq`), 1 thread, su una matrice più piccola: `data/synthetic_cachegrind.bin`, 10⁵ × 500 (400 MB, seed 42). Sotto Cachegrind ogni funzione è decine di volte più lenta (bycols 4,0 s contro 0,97 s; rows 1,0 s contro 0,042 s), ma la matrice resta 16× più grande della L3.
+- **Comando** (uno per variante; i conteggi per funzione si leggono con `cg_annotate`):
+  `OMP_NUM_THREADS=1 OMP_SCHEDULE=static valgrind --tool=cachegrind --cache-sim=yes ./build/layout data/synthetic_cachegrind.bin "" bycols_seq`
+  - Processo: il primo tentativo usava `--toggle-collect` per contare solo dentro la funzione, ma quell'opzione esiste solo in Callgrind. Abbiamo usato il riepilogo per funzione di `cg_annotate`, che separa già la funzione misurata dal caricamento del file, dalla trasposizione e dal calcolo di riferimento.
+  - Ogni funzione è chiamata 7 volte (2 warm-up + 5 misure; `rows_seq` 8, perché c'è anche il riferimento): i numeri sotto sono **per chiamata**.
+- **Risultati** (`results/cachegrind_d500.csv`, `results/cachegrind_d500.log`). La matrice ha 5·10⁷ valori = 6,25·10⁶ linee di cache; le statistiche corrette fanno 2 passate.
+
+  | variante | letture | miss L1 | miss LL (= accessi alla RAM) | miss L1 per valore letto | tempo vero (senza Valgrind) |
+  |---|---|---|---|---|---|
+  | rows (per righe) | 81,5 M | 12,5 M | 12,5 M | 0,125 (1 ogni 8) | 0,042 s |
+  | bycols (per colonne su dati per righe) | 100 M | **100 M** | 6,25 M | **1** (ogni valore) | **0,97 s** (23×) |
+  | colmajor (per colonne su dati per colonne) | 25 M | 12,5 M | 6,25 M | 0,125 (1 ogni 8) | 0,045 s |
+
+- **Interpretazione**:
+  - **rows e colmajor**: 1 miss L1 ogni 8 valori = **un miss per linea di cache** (8 double × 8 B = 64 B). È il minimo possibile: ogni linea portata in cache viene usata tutta (località spaziale).
+  - **bycols**: **ogni** lettura manca la L1 (100 M miss su 100 M letture). Valori consecutivi della colonna distano 4000 B, quindi ognuno è in una linea diversa e se ne usano 8 B su 64. È la causa del rallentamento: **8× più miss L1** di rows.
+  - **Attenzione alle percentuali**: il "miss rate" di Cachegrind (miss / letture) dà rows 15 %, colmajor 50 %, bycols 100 %. colmajor sembra peggio di rows, ma solo perché fa meno letture: carica 4 double con una sola istruzione AVX (25 M letture contro 100 M valori), mentre rows rilegge e riscrive anche gli accumulatori `s[]`. **Per confrontare varianti conviene contare i miss per valore elaborato (o per byte), non la percentuale.** In relazione: hit rate L1 = 1 − miss rate, ma riportare anche i miss per valore.
+  - **Miss LL (verso la RAM)**: con questa matrice piccola bycols e colmajor fanno **la metà** degli accessi alla RAM di rows (6,25 M contro 12,5 M). Una colonna di 10⁵ valori occupa 6,4 MB in bycols (una linea per valore) e 0,8 MB in colmajor: in entrambi i casi entra nella L3, quindi la **seconda passata** sulla stessa colonna la trova già in cache. rows invece rilegge tutta la matrice (400 MB) alla seconda passata.
+  - Quindi, a questa dimensione, bycols non è lento per la RAM: è lento perché ogni valore va preso dalla L3 (latenza di decine di cicli, contro ~5 della L1), e per i miss del TLB (una pagina da 4 KB per valore), che Cachegrind non simula.
+  - **Collegamento con P7 (10⁶ × 500)**: lì bycols era **47×** più lento, qui (10⁵ × 500, tempi veri) **23×**. Con 10⁶ righe una colonna di bycols occupa 64 MB > L3: la seconda passata, e le 7 colonne vicine che stanno nelle stesse linee, non trovano più i dati in cache → anche gli accessi alla RAM si moltiplicano. **[ipotesi]** coerente con i numeri; non simulato con 10⁶ righe (con Valgrind servirebbero ore).
+  - **colmajor sequenziale 2× più lento di rows con 10⁶ × 500 (P7)**: Cachegrind mostra che colmajor ha meno miss di rows (stessi miss L1, metà degli accessi alla RAM). Il rallentamento quindi **non viene dalla memoria**: è un indizio a favore dell'ipotesi di P7 (un solo accumulatore per colonna → catena di dipendenze tra le addizioni). Con 10⁵ righe i due tempi sono uguali (0,042 e 0,045 s).
+  - Un vantaggio di colmajor visto solo qui: la seconda passata riusa la colonna dalla cache, come un **blocking** naturale; spiega in parte perché colmajor in parallelo superava rows (57 contro 49 GB/s "utili", calcolati come se le passate sulla RAM fossero due).
+- **Limiti da dichiarare in relazione**: simulazione, non contatori veri; due livelli invece di tre; niente TLB né prefetch; 1 thread; matrice 10× più piccola di quella delle misure. Serve a spiegare le differenze **tra varianti**, non a prevedere i tempi.
 
 ## Experimental setup
 
@@ -691,6 +765,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 #### Fase 5 – Protocollo dei tempi
 - **Solo calcolo**: lettura e scrittura dei file fuori dal cronometro; output allocati prima.
 - Orologio `std::chrono::steady_clock` (mai `clock()`, che misura tempo di CPU sommato sui thread).
+- **Tempo CPU e IC al 95 %** accanto al tempo reale (P11).
 - **Warm-up + ripetizioni** (`src/timing.hpp`, `time_runs`): 2 warm-up + 5 misure per gli stadi brevi; 1 warm-up + 5 misure per covarianza e pipeline (~11 s per esecuzione). Si riportano **mediana** (insensibile alle esecuzioni disturbate), media, deviazione standard campionaria, min, max.
 - **Prima scrittura contro regime**: la normalizzazione misura a parte le esecuzioni su output appena allocato (page fault, first touch) e quelle a regime (P3); nella pipeline il warm-up fa anche il first touch di Z.
 - **Speedup** = mediana sequenziale / mediana parallela, con il sequenziale misurato **nella stessa esecuzione o sessione** (il sequenziale varia tra sessioni, vedi fase 7).
@@ -703,6 +778,8 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 |---|---|---|---|
 | strong scaling per stadio e pipeline | thread 1, 2, 4, 8, 16; D = 100 e 500 | `pca`, `scripts/run_threads.sh` | fatto (P5) |
 | strategie di riduzione e false sharing | 7 varianti × thread | `reduction_variants` | fatto (P2) |
+| granularità dei lock | lock grossolano / fine / a ogni somma | `reduction_variants` | fatto (P11) |
+| oversubscription e affinità | 20, 32 thread; `OMP_PROC_BIND`, `OMP_PLACES` | `pca`, `run_threads.sh` | fatto (P11) |
 | first touch | output nuovo / già scritto | `normalize` | fatto (P3) |
 | decomposizione e sincronizzazione nella covarianza | critical / reduction / atomic / per colonne | `covariance` | fatto (P4) |
 | schedule e chunk | static, static,1, dynamic,1, dynamic,8, guided (+ chunk 64, 4096) | `OMP_SCHEDULE`, `scripts/run_schedules.sh` | fatto (P4 covarianza, P8 statistiche e normalizzazione) |
@@ -711,9 +788,9 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | banda di memoria | kernel STREAM, thread 1–16 | `bandwidth` | fatto (P9) |
 | picco di calcolo | FMA AVX2 / scalare, thread 1–16, frequenza | `peak_flops` | fatto (P10) |
 | weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
-| cache (extra) | `perf` | **[da fare]** | |
+| cache (extra) | miss L1 / LL simulati, 3 layout | Valgrind Cachegrind, `layout` | fatto (P12) |
 - Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.
-- Thread oltre 16 (oversubscription): non misurati per ora; eventualmente presentati come tali.
+- Thread oltre 16 (oversubscription): 20 e 32 misurati (P11); `run_threads.sh` arriva a 32.
 
 #### Fase 7 – Ambiente, disturbi e misure finali
 - Hardware e software: vedi sopra (i7-13620H 6P + 4E, 16 thread; WSL 2 con topologia non reale; ~15 GiB). **[da fare]** frequenze, tipo di RAM, versioni di Ubuntu e kernel.
@@ -726,7 +803,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
   2. un unico script che lancia **tutte** le misure di fila nella stessa sessione (stesse condizioni per tabelle e grafici);
   3. CSV in `results/final/`, più un file con data, versione del codice (commit), compilatore e flag;
   4. eventualmente più ripetizioni (es. 10) per le misure con deviazione standard alta;
-  5. **[da decidere]** prova con `OMP_PROC_BIND`/`OMP_PLACES` per legare i thread ai core (sotto WSL l'effetto va verificato).
+  5. `OMP_PROC_BIND`/`OMP_PLACES`: provati, nessun effetto affidabile sotto WSL → misure senza binding (P11).
 
 #### Fase 8 – Analisi
 - Speedup ed efficienza per stadio e per la pipeline (grafici come in `report/img_studio/make_charts_parallel.py`).

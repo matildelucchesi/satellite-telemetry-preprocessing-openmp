@@ -1,0 +1,4 @@
+variant,function,calls,N,D,reads_per_call,D1_read_misses_per_call,LL_read_misses_per_call,D1_misses_per_element,LL_misses_per_element,native_seconds
+rows_seq,stats_two_pass_corrected_seq,8,100000,500,81452821,12500069,12500069,0.125,0.125,0.0418
+bycols_seq,column_stats<false>,7,100000,500,100013000,100001500,6255388,1.000,0.0626,0.974
+colmajor_seq,column_stats<true>,7,100000,500,25012500,12502000,6250000,0.125,0.0625,0.0448

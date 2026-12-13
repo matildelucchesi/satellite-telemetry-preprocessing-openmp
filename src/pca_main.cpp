@@ -13,12 +13,15 @@
 // Threads: OMP_NUM_THREADS. The parallel pipeline sets the schedule of each stage itself
 // (omp_set_schedule), with the best values found in the stage experiments: static for the
 // memory-bound stages (1, 2, 3c), dynamic,8 for the covariance (3a); OMP_SCHEDULE is ignored.
-// CSV columns: pipeline,threads,stage,N,D,median,mean,std,min,max
+// CSV columns: pipeline,threads,stage,N,D,median,mean,std,min,max,ci95,cpu_median
+//   ci95 = half-width of the 95% confidence interval of the mean; cpu_median = CPU time of all
+//   threads (see timing.hpp)
 #include <omp.h>
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <exception>
 #include <filesystem>
@@ -52,69 +55,84 @@ struct PipelineResult {
     TimingSummary total;
 };
 
-double seconds_since(Clock::time_point t0) {
-    return std::chrono::duration<double>(Clock::now() - t0).count();
-}
+// Wall-clock and CPU time of one stage, started by start() and read by stop().
+struct StageTimer {
+    Clock::time_point t0;
+    std::clock_t c0;
+    void start() {
+        c0 = std::clock();
+        t0 = Clock::now();
+    }
+    void stop(double& wall, double& cpu) const {
+        wall = std::chrono::duration<double>(Clock::now() - t0).count();
+        cpu = double(std::clock() - c0) / CLOCKS_PER_SEC;
+    }
+};
 
 PipelineResult run_pipeline(const Matrix& X, Matrix& Z, bool parallel) {
     PipelineResult res;
     res.proj.assign(X.rows, 0.0);
-    std::vector<std::vector<double>> times(kStages);
-    std::vector<double> totals;
+    std::vector<std::vector<double>> times(kStages), cpu_times(kStages);
+    std::vector<double> totals, cpu_totals;
 
     for (int run = 0; run < kWarmup + kRuns; ++run) {
-        double t[kStages];
-        Clock::time_point t0;
+        double t[kStages], c[kStages];
+        StageTimer timer;
         ColumnStats s;
         Matrix C;
 
         if (parallel) omp_set_schedule(omp_sched_static, 0);
-        t0 = Clock::now();
+        timer.start();
         s = parallel ? stats_two_pass_corrected_par(X) : stats_two_pass_corrected_seq(X);
-        t[0] = seconds_since(t0);
+        timer.stop(t[0], c[0]);
 
-        t0 = Clock::now();
+        timer.start();
         if (parallel) zscore_par(X, s, Z); else zscore_seq(X, s, Z);
-        t[1] = seconds_since(t0);
+        timer.stop(t[1], c[1]);
 
         if (parallel) omp_set_schedule(omp_sched_dynamic, 8);
-        t0 = Clock::now();
+        timer.start();
         C = parallel ? covariance_par_reduction(Z) : covariance_blocked_seq(Z);
-        t[2] = seconds_since(t0);
+        timer.stop(t[2], c[2]);
 
-        t0 = Clock::now();
+        timer.start();
         res.pc = parallel ? power_iteration_par(C, kTol, kMaxIter) : power_iteration_seq(C, kTol, kMaxIter);
-        t[3] = seconds_since(t0);
+        timer.stop(t[3], c[3]);
 
         if (parallel) omp_set_schedule(omp_sched_static, 0);
-        t0 = Clock::now();
+        timer.start();
         if (parallel) project_par(Z, res.pc.v, res.proj); else project_seq(Z, res.pc.v, res.proj);
-        t[4] = seconds_since(t0);
+        timer.stop(t[4], c[4]);
 
         if (run >= kWarmup) {
-            double sum = 0.0;
+            double sum = 0.0, cpu_sum = 0.0;
             for (int k = 0; k < kStages; ++k) {
                 times[k].push_back(t[k]);
+                cpu_times[k].push_back(c[k]);
                 sum += t[k];
+                cpu_sum += c[k];
             }
             totals.push_back(sum);
+            cpu_totals.push_back(cpu_sum);
         }
     }
-    for (int k = 0; k < kStages; ++k) res.stage.push_back(summarise(times[k]));
-    res.total = summarise(totals);
+    for (int k = 0; k < kStages; ++k) res.stage.push_back(summarise(times[k], cpu_times[k]));
+    res.total = summarise(totals, cpu_totals);
     return res;
 }
 
 void print_pipeline(const char* title, const PipelineResult& r, const PipelineResult* seq) {
-    std::printf("%s   (median of %d runs; %% of total; speedup vs sequential)\n", title, kRuns);
+    std::printf("%s   (median of %d runs; std; CPU time of all threads; %% of total; speedup vs sequential)\n",
+                title, kRuns);
     for (int k = 0; k < kStages; ++k) {
         const TimingSummary& t = r.stage[k];
-        std::printf("  %-11s %10.6f s  std %.6f  %5.1f %%", kStageNames[k], t.median, t.stddev,
-                    100.0 * t.median / r.total.median);
+        std::printf("  %-11s %10.6f s  std %.6f  cpu %9.4f s  %5.1f %%", kStageNames[k], t.median, t.stddev,
+                    t.cpu_median, 100.0 * t.median / r.total.median);
         if (seq) std::printf("   x%.2f", seq->stage[k].median / t.median);
         std::printf("\n");
     }
-    std::printf("  %-11s %10.6f s  std %.6f", "total", r.total.median, r.total.stddev);
+    std::printf("  %-11s %10.6f s  std %.6f  cpu %9.4f s", "total", r.total.median, r.total.stddev,
+                r.total.cpu_median);
     if (seq) std::printf("           x%.2f", seq->total.median / r.total.median);
     std::printf("\n  lambda1 = %.12f   %d iterations   last change %.1e\n", r.pc.lambda, r.pc.iterations,
                 r.pc.change);
@@ -124,9 +142,9 @@ void write_csv(std::FILE* f, const char* name, const PipelineResult& r, const Ma
     const int threads = std::strcmp(name, "seq") == 0 ? 1 : omp_get_max_threads();
     for (int k = 0; k <= kStages; ++k) {
         const TimingSummary& t = k < kStages ? r.stage[k] : r.total;
-        std::fprintf(f, "%s,%d,%s,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g\n", name, threads,
+        std::fprintf(f, "%s,%d,%s,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g\n", name, threads,
                      k < kStages ? kStageNames[k] : "total", X.rows, X.cols, t.median, t.mean, t.stddev,
-                     t.min, t.max);
+                     t.min, t.max, t.ci95, t.cpu_median);
     }
 }
 
@@ -165,7 +183,7 @@ int main(int argc, char** argv) {
             const bool fresh = !std::filesystem::exists(csv) || std::filesystem::file_size(csv) == 0;
             f = std::fopen(csv.c_str(), "a");
             if (!f) throw std::runtime_error("cannot open " + csv);
-            if (fresh) std::fprintf(f, "pipeline,threads,stage,N,D,median,mean,std,min,max\n");
+            if (fresh) std::fprintf(f, "pipeline,threads,stage,N,D,median,mean,std,min,max,ci95,cpu_median\n");
         }
 
         PipelineResult seq, par;

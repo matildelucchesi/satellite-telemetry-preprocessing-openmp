@@ -10,7 +10,7 @@
 // Stages 1-2 (statistics, z-score) are computed first and not timed; then the original matrix
 // is freed, so only Z is in memory. Each variant: 1 warm-up run discarded + 5 timed runs.
 // Every result is compared with blocked_seq (computed once, not timed).
-// CSV columns: variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff
+// CSV columns: variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff,ci95,cpu_median
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
             f = std::fopen(csv.c_str(), "a");
             if (!f) throw std::runtime_error("cannot open " + csv);
             if (fresh) {
-                std::fprintf(f, "variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff\n");
+                std::fprintf(f, "variant,threads,schedule,chunk,N,D,median,mean,std,min,max,GFLOPs,max_abs_diff,ci95,cpu_median\n");
             }
         }
 
@@ -114,9 +114,9 @@ int main(int argc, char** argv) {
             print_timing(v.name, t);
             std::printf("%-18s %.2f GFLOP/s   max |C - blocked_seq| %.1e\n", "", flops / t.median * 1e-9, diff);
             if (f) {
-                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.4g,%.3g\n", v.name, cfg.threads,
+                std::fprintf(f, "%s,%d,%s,%d,%zu,%zu,%.6g,%.6g,%.6g,%.6g,%.6g,%.4g,%.3g,%.6g,%.6g\n", v.name, cfg.threads,
                              cfg.schedule.c_str(), cfg.chunk, Z.rows, Z.cols, t.median, t.mean, t.stddev,
-                             t.min, t.max, flops / t.median * 1e-9, diff);
+                             t.min, t.max, flops / t.median * 1e-9, diff, t.ci95, t.cpu_median);
             }
             if (!save.empty()) {
                 save_matrix(save + "_" + v.name + ".bin", C.data.get(), C.rows, C.cols);

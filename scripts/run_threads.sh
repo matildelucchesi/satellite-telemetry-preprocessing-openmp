@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Strong-scaling sweep: run a command with 1, 2, 4, 8, 16 threads.
+# Strong-scaling sweep: run a command with 1, 2, 4, 8, 16, 32 threads (the course list, up to
+# 2x the 16 hardware threads: 32 is oversubscription, more threads than the CPU can run at once).
+# Another list can be given in THREADS, e.g. THREADS="1 2 4 8 10 12 16 20 32".
 # The schedule is OMP_SCHEDULE if set, otherwise static (never the libgomp default dynamic,1).
 # The CSV file is deleted first, so the command (which appends to it) starts from empty.
 #
@@ -16,7 +18,7 @@ csv=$1
 shift
 
 rm -f "$csv"
-for t in 1 2 4 8 16; do
+for t in ${THREADS:-1 2 4 8 16 32}; do
     echo "== threads $t"
     OMP_SCHEDULE=${OMP_SCHEDULE:-static} OMP_NUM_THREADS=$t "$@"
 done
