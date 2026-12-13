@@ -393,7 +393,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   | par_cols | 0,759 | 0,539 | 0,326 | 0,244 | 0,363 |
   | par_atomic | 9,83 | 5,42 | 3,51 | 3,04 | 2,59 |
 
-  - `critical` = `reduction`: speedup **5,3×** con 16 thread (~120 GFLOP/s), meglio degli stadi 1-2 (~3–4,5×): la covarianza fa ~D/2 operazioni per ogni valore letto → limitata dal calcolo, non dalla banda → scala di più (vedi roofline, da fare).
+  - `critical` = `reduction`: speedup **5,3×** con 16 thread (~120 GFLOP/s), meglio degli stadi 1-2 (~3–4,5×): la covarianza fa ~D/2 operazioni per ogni valore letto → limitata dal calcolo, non dalla banda → scala di più (vedi roofline, P13).
   - Unire T matrici D × D costa poco (16 × 10⁴ addizioni contro 10¹⁰).
   - `par_atomic`: con 1 thread **22× più lenta** del sequenziale (operazione atomica = compare-and-swap, niente SIMD, niente registri), poi migliora con i thread ma resta 30× più lenta delle altre.
   - `par_cols`: con 1 thread già 1,7× più lenta del sequenziale (ciclo su k corto per i j grandi, chiamata del kernel per una sola riga j) e scala male: con D = 100 ogni tile ha poco lavoro (~20 µs per thread) rispetto al costo della barriera e allo squilibrio. Con `dynamic,1` a 8 thread 0,169 s invece di 0,241 (vedi schedule sotto).
@@ -420,7 +420,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - `par_cols`: `dynamic,1` **1,8× meglio** di `static`: qui lo squilibrio viene dai dati (riga j del triangolo = D − j elementi). `static,1` (round robin) aiuta solo un po' perché non compensa i core diversi; `guided` dà blocchi grandi all'inizio, cioè proprio i j piccoli più pesanti → come `static`.
   - Anche con lo schedule migliore `par_cols` resta 1,5× più lenta di `par_critical`: costo della barriera a ogni tile (3900 tile) e kernel meno efficiente (una riga j per chiamata).
 - **[deciso]** per la pipeline: **`par_reduction`** (o `par_critical`, stesso tempo) con `schedule(dynamic,8)` come valore consigliato di `OMP_SCHEDULE` per questo stadio. Si sceglie `reduction` per semplicità del codice; `critical` resta nel confronto.
-- Picco di calcolo: fatto in P10 (sequenziale 23 GFLOP/s = ~47 % del picco misurato di un core); **[da fare]** roofline.
+- Picco di calcolo: fatto in P10 (sequenziale 23 GFLOP/s = ~47 % del picco misurato di un core); roofline: fatto in P13.
 
 ### P5 – Stadi 3b-3c paralleli e pipeline completa **[deciso]**
 - **Prodotto scalare con SIMD in entrambe le versioni** (`dot` in `src/pca.cpp`, usato da mat-vec, quoziente di Rayleigh e proiezione):
@@ -459,7 +459,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Power iteration: con D = 100 l'overhead delle barriere supera il lavoro (peggiora); con D = 500 (250 000 FMA per passo) un piccolo guadagno fino a 4 thread. In ogni caso pesa < 0,05 % → irrilevante per il totale (Amdahl), come previsto in D6.
   - 1 thread parallelo leggermente più lento del sequenziale (11,6 vs 10,9 s): overhead del runtime e copie private della riduzione.
   - Il sequenziale "steady" (senza first touch) è **10,9 s**, contro i 14,1 s di D7 (che includeva il first touch di Z e il `dot` non vettorizzato) → requisito ≥ ~10 s ancora rispettato, ma di poco. **[deciso] si resta a 10⁶ × 500**: aumentare N darebbe solo margine sul requisito ("~10 s" è indicativo) e non aiuta l'integrazione dei dati ESA, che hanno un problema diverso: la dimensione. Stima ESA Mission1 (76 canali, 14 anni, 1 campione ogni 30 s): N ≈ 14 · 365,25 · 86 400 / 30 ≈ 1,47·10⁷ righe → 8,9 GB per matrice: X + Z = 18 GB non stanno nei ~15 GiB di WSL. Covarianza ESA: N·D·(D+1) ≈ 86 GFLOP → ~4 s sequenziale; gli stadi limitati dalla memoria (~9 GB per passata) pesano molto di più che sui sintetici. **[da fare]** per ESA: z-score in-place (o in float), o lavorare su un sottoinsieme di anni.
-- **[da fare]** grafici (speedup per stadio vs thread, tempi impilati per stadio), misure finali a macchina scarica, weak scaling (extra), build senza SIMD (fatto: vedi P6), STREAM e roofline.
+- **[da fare]** grafici (speedup per stadio vs thread, tempi impilati per stadio), misure finali a macchina scarica, weak scaling (extra), build senza SIMD (fatto: vedi P6), STREAM (fatto: P9) e roofline (fatto: P13).
 
 ### P6 – Con e senza vettorizzazione (SIMD) **[deciso]**
 - **Come si spegne davvero SIMD**:
@@ -575,7 +575,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   | covarianza | ~2 (4 GB in ~2 s) | — | **molto sotto**: limitata dal calcolo |
 
   → conferma con un numero misurato la divisione degli stadi in "memoria" e "calcolo" (P5, P6): gli stadi di memoria non possono scalare oltre ~4× (55 GB/s / 14–17 GB/s di un core), che è proprio lo speedup osservato.
-- **[da fare]** roofline: serve il picco di calcolo (P-core AVX2: 2 FMA × 4 double × 2 = 16 FLOP/ciclo per core; frequenze reali) e l'intensità aritmetica di ogni stadio.
+- Roofline: fatto in P13. (Nota originale: serve il picco di calcolo (P-core AVX2: 2 FMA × 4 double × 2 = 16 FLOP/ciclo per core; frequenze reali) e l'intensità aritmetica di ogni stadio.)
 
 ### P10 – Picco di calcolo: teorico e misurato **[deciso]**
 - **Perché**: è il secondo "tetto" del roofline (accanto alla banda, P9) e dice quanto la covarianza è lontana dal massimo possibile.
@@ -705,6 +705,43 @@ Origine: confronto con le linee guida del mid-term (sezione "Confronto con le sl
   - Un vantaggio di colmajor visto solo qui: la seconda passata riusa la colonna dalla cache, come un **blocking** naturale; spiega in parte perché colmajor in parallelo superava rows (57 contro 49 GB/s "utili", calcolati come se le passate sulla RAM fossero due).
 - **Limiti da dichiarare in relazione**: simulazione, non contatori veri; due livelli invece di tre; niente TLB né prefetch; 1 thread; matrice 10× più piccola di quella delle misure. Serve a spiegare le differenze **tra varianti**, non a prevedere i tempi.
 
+### P13 – Roofline degli stadi **[deciso]**
+- **Cos'è** (lezione 4, pagine 29–34): un grafico in scala logaritmica con, in orizzontale, l'**intensità aritmetica** (AI = operazioni in virgola mobile per byte letto o scritto in memoria) e, in verticale, le **prestazioni** (GFLOP/s). Due "tetti": la retta inclinata AI × banda (limite della memoria) e la retta orizzontale del picco di calcolo. Si incontrano nel **punto di cresta** (picco / banda). Uno stadio a sinistra della cresta è limitato dalla memoria, a destra dal calcolo.
+- **Script** `scripts/plot_roofline.py` (`python3 scripts/plot_roofline.py [results] [prefisso]`): legge i CSV già misurati, calcola AI e GFLOP/s, scrive `results/roofline.pdf` (per la relazione), `results/roofline.png` e `results/roofline.csv` (i numeri del grafico). Nessuna nuova misura.
+- **Tetti misurati, non da scheda tecnica**: per ogni numero di thread il **miglior** kernel STREAM (P9) e il miglior picco AVX2 (P10); per 1 thread anche il picco scalare (per la covarianza senza SIMD). Due pannelli: **1 thread** (sequenziale) e **8 thread** (configurazione migliore, P5/P11).
+  - 1 thread: memoria 22 GB/s, picco AVX2 50 GFLOP/s, scalare 12 → cresta a 2,3 FLOP/byte.
+  - 8 thread: memoria 55 GB/s, picco AVX2 258 GFLOP/s → cresta a 4,7 FLOP/byte.
+  - Processo: la prima versione usava come tetto il kernel `read`, ma con 1 thread `read` (13,8 GB/s) è più lento di `triad` (21,9 GB/s) e gli stadi uscivano **sopra** il tetto (128–139 %), cosa impossibile. **[ipotesi]** `read` è una sola somma: con 1 thread la catena di addizioni e le poche letture in volo lo frenano. **[deciso]** tetto = miglior kernel per numero di thread, come fa STREAM, che riporta il migliore.
+- **Intensità aritmetica** (N = 10⁶, D = 500; byte contati come STREAM, ogni array una volta, senza write-allocate):
+
+  | stadio | FLOP | byte | AI (FLOP/byte) |
+  |---|---|---|---|
+  | statistiche (corrette, 2 passate) | 5 per valore (passata 1: somma; passata 2: sottrazione, prodotto, 2 somme) | 2 letture di X = 16 per valore | 0,31 |
+  | z-score | 2 per valore (sottrazione, prodotto) | lettura X + scrittura Z = 16 per valore | 0,125 |
+  | covarianza | N·D·(D+1) ≈ 250 GFLOP (triangolo superiore, FMA = 2) | Z letta una volta = 4 GB | **63** |
+  | proiezione | 2·D per riga (prodotto scalare) | lettura Z = 8 per valore | 0,25 |
+
+  - min e max **non** contati come FLOP (sono confronti), per convenzione.
+  - AI della covarianza = **limite superiore**: suppone che Z sia letta dalla RAM una sola volta (blocchi ideali). Anche se fosse letta 10 volte, AI ≈ 6 resterebbe a destra della cresta.
+  - Power iteration esclusa: la sua matrice (500 × 500 = 2 MB) sta in cache, quindi il tetto giusto sarebbe la banda della cache, non della RAM; e pesa < 0,05 % del tempo.
+- **Risultati** (`results/roofline.csv`; frazione = GFLOP/s ottenuti / tetto a quella AI):
+
+  | stadio | 1 thread: GFLOP/s (frazione) | 8 thread: GFLOP/s (frazione) |
+  |---|---|---|
+  | statistiche | 5,5 (81 %) | 17,7 (103 %) |
+  | z-score | 2,4 (88 %) | 6,7 (97 %) |
+  | proiezione | 4,5 (83 %) | 13,9 (101 %) |
+  | covarianza con SIMD | 25 (50 %) | 130 (50 %) |
+  | covarianza senza SIMD | 9,6 (79 % del picco scalare) | — |
+
+  (Il 101–103 % con 8 thread è entro la variabilità delle misure: gli stadi sono **sul** tetto della memoria.)
+- **Interpretazione** (è la figura centrale della Discussion):
+  - **Tre stadi sono sulla retta della memoria**: statistiche, z-score e proiezione hanno AI 0,1–0,3, 10–20 volte a sinistra della cresta. Con 8 thread toccano il tetto: più thread o più SIMD non possono aiutarli, solo meno byte (es. float al posto di double, fondere stadi per leggere X una volta sola). Per questo il loro speedup si ferma a ~3–4× (= rapporto tra la banda di 8 thread e di 1 thread, 55 / 22 ≈ 2,5 per i tetti, un po' di più nei tempi perché in sequenziale sono all'80–88 %).
+  - **La covarianza è nella zona del calcolo** (AI 63, ben oltre la cresta) ma resta al **50 % del picco** sia con 1 che con 8 thread. Lo speedup quindi segue il picco di calcolo, non la memoria; il 50 % mancante è nel kernel, non nella parallelizzazione (ipotesi di P10: load/store di C, cicli corti vicino alla diagonale, catene di dipendenza).
+  - **SIMD alza solo il tetto del calcolo**: la covarianza senza SIMD è già al 79 % del tetto scalare; con SIMD sale di 2,6× in GFLOP/s ma il tetto sale di 4×. Gli stadi di memoria non cambiano tetto (P6).
+  - **Collegamento con Amdahl** (P5): gli stadi sul tetto della memoria smettono di accelerare prima della covarianza, quindi con più thread il loro peso cresce.
+- **Limiti**: tetti misurati con i kernel STREAM e FMA (non dalla scheda tecnica, che darebbe 83 GB/s e 586 GFLOP/s); misure non ancora a macchina scarica (da rifare con le misure finali, punto 10); a 16 thread i tetti sono instabili (P9, P10), per questo il pannello è a 8 thread.
+
 ## Experimental setup
 
 ### Hardware
@@ -787,6 +824,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | accesso per righe / per colonne, AoS / SoA | layout | `layout` | fatto (P7) |
 | banda di memoria | kernel STREAM, thread 1–16 | `bandwidth` | fatto (P9) |
 | picco di calcolo | FMA AVX2 / scalare, thread 1–16, frequenza | `peak_flops` | fatto (P10) |
+| roofline | AI per stadio, tetti misurati, 1 e 8 thread | `scripts/plot_roofline.py` (dai CSV) | fatto (P13) |
 | weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
 | cache (extra) | miss L1 / LL simulati, 3 layout | Valgrind Cachegrind, `layout` | fatto (P12) |
 - Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.
@@ -807,7 +845,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 
 #### Fase 8 – Analisi
 - Speedup ed efficienza per stadio e per la pipeline (grafici come in `report/img_studio/make_charts_parallel.py`).
-- Banda (GB/s) e GFLOP/s contro i limiti misurati (STREAM) e teorici (picco FLOP) → **roofline** **[da fare]**.
+- Banda (GB/s) e GFLOP/s contro i limiti misurati (STREAM) e teorici (picco FLOP) → **roofline** (fatto, P13).
 - Legge di **Amdahl** (quota degli stadi di memoria che cresce con i thread) e **Gustafson** (con il weak scaling).
 - Lettura dello speedup insieme ai tempi assoluti (P6: senza SIMD lo speedup sembra migliore solo perché il sequenziale è più lento).
 
@@ -852,7 +890,7 @@ Messaggi principali emersi da P1–P7, già pronti per le sezioni "Results" e "D
 - barre: varianti di riduzione e false sharing (P2), schedule della covarianza (P4);
 - con / senza SIMD per stadio (P6), con 1 e 8 thread;
 - layout: rows / colmajor / bycols, tempi in scala logaritmica (P7);
-- roofline con gli stadi come punti (**[da fare]**).
+- roofline con gli stadi come punti: **fatto**, `results/roofline.pdf` (P13).
 
 ## Discussion
 - Struttura proposta: (1) limite di ogni stadio e roofline; (2) Amdahl sulla pipeline; (3) speedup contro tempo assoluto; (4) sincronizzazione e false sharing; (5) limiti dell'ambiente (WSL 2, P/E core, rumore); (6) lezioni apprese. Contenuti: vedi "osservazioni trasversali" sopra.
