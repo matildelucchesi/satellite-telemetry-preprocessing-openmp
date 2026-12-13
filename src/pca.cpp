@@ -1,4 +1,5 @@
 #include "pca.hpp"
+#include "simd.hpp"
 
 #include <cmath>
 #include <random>
@@ -14,7 +15,7 @@ namespace {
 // strictly ordered loop; both versions use this function, so they agree with each other.
 inline double dot(const double* __restrict a, const double* __restrict b, std::size_t n) {
     double s = 0.0;
-    #pragma omp simd reduction(+ : s)
+    OMP_SIMD_REDUCTION(+ : s)
     for (std::size_t k = 0; k < n; ++k) {
         s += a[k] * b[k];
     }

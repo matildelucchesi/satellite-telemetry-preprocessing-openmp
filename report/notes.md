@@ -459,7 +459,38 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Power iteration: con D = 100 l'overhead delle barriere supera il lavoro (peggiora); con D = 500 (250 000 FMA per passo) un piccolo guadagno fino a 4 thread. In ogni caso pesa < 0,05 % → irrilevante per il totale (Amdahl), come previsto in D6.
   - 1 thread parallelo leggermente più lento del sequenziale (11,6 vs 10,9 s): overhead del runtime e copie private della riduzione.
   - Il sequenziale "steady" (senza first touch) è **10,9 s**, contro i 14,1 s di D7 (che includeva il first touch di Z e il `dot` non vettorizzato) → requisito ≥ ~10 s ancora rispettato, ma di poco. **[deciso] si resta a 10⁶ × 500**: aumentare N darebbe solo margine sul requisito ("~10 s" è indicativo) e non aiuta l'integrazione dei dati ESA, che hanno un problema diverso: la dimensione. Stima ESA Mission1 (76 canali, 14 anni, 1 campione ogni 30 s): N ≈ 14 · 365,25 · 86 400 / 30 ≈ 1,47·10⁷ righe → 8,9 GB per matrice: X + Z = 18 GB non stanno nei ~15 GiB di WSL. Covarianza ESA: N·D·(D+1) ≈ 86 GFLOP → ~4 s sequenziale; gli stadi limitati dalla memoria (~9 GB per passata) pesano molto di più che sui sintetici. **[da fare]** per ESA: z-score in-place (o in float), o lavorare su un sottoinsieme di anni.
-- **[da fare]** grafici (speedup per stadio vs thread, tempi impilati per stadio), misure finali a macchina scarica, weak scaling (extra), build senza SIMD (`-fno-tree-vectorize`), STREAM e roofline.
+- **[da fare]** grafici (speedup per stadio vs thread, tempi impilati per stadio), misure finali a macchina scarica, weak scaling (extra), build senza SIMD (fatto: vedi P6), STREAM e roofline.
+
+### P6 – Con e senza vettorizzazione (SIMD) **[deciso]**
+- **Come si spegne davvero SIMD**:
+  - `-fno-tree-vectorize` da solo **non basta**: con `-fopenmp` i cicli con `#pragma omp simd` vengono vettorizzati lo stesso (è una richiesta esplicita). Misurato con `-fopt-info-vec-optimized`: con il solo flag restano vettorizzati 8 cicli in `stats.cpp`, 6 in `normalize.cpp`, 5 in `pca.cpp` (0 in `covariance.cpp`, che non usa `omp simd`).
+  - **[deciso]** tutte le richieste esplicite passano da due macro (`src/simd.hpp`): `OMP_SIMD` e `OMP_SIMD_REDUCTION(...)`. L'opzione CMake `-DENABLE_SIMD=OFF` aggiunge `-fno-tree-vectorize` e definisce `DISABLE_SIMD`, che svuota le macro → **0 cicli vettorizzati** in tutti i file (verificato).
+  - Build di confronto: `cmake -S . -B build-novec -DENABLE_SIMD=OFF`.
+- **Report di vettorizzazione**: `scripts/vectorization_report.sh` → `results/vectorization_report.txt` (cicli vettorizzati e motivo dei non vettorizzati, per file). Cicli caldi:
+  - statistiche: cicli interni sulle colonne (passata 1 e 2) vettorizzati a 32 byte (4 double AVX2);
+  - normalizzazione: ciclo sulle colonne, 32 byte;
+  - covarianza: ciclo su k del kernel a blocchi (`covariance.cpp:39`) vettorizzato a 32 byte **automaticamente** (nessun pragma: accessi contigui + `__restrict`);
+  - `dot`: vettorizzato grazie a `omp simd reduction` (senza, gcc vettorizzerebbe solo i prodotti e farebbe le somme in ordine).
+  - I "missed" nel report sono soprattutto cicli esterni (righe, blocchi) e cicli brevi: atteso, non vanno vettorizzati.
+- **Correttezza** della build senza SIMD: `validate_pca.py` e `validate_normalize.py` superati; seq vs par come nella build normale.
+- **Misure** (10⁶ × 500, mediane, `results/pipeline_d500_simd.csv` e `results/pipeline_d500_nosimd.csv`, stesse condizioni, una dopo l'altra):
+
+  | stadio | seq con SIMD | seq senza | guadagno SIMD (seq) | guadagno SIMD (8 thread) |
+  |---|---|---|---|---|
+  | 1 statistiche | 0,57 s | 0,99 s | **1,7×** | 1,0× |
+  | 2 z-score | 0,50 s | 0,54 s | 1,1× | 0,9× |
+  | 3a covarianza | 10,79 s | 26,01 s | **2,4×** | 1,8× |
+  | 3b power iteration | 0,0011 s | 0,0025 s | 2,4× | 2,1× |
+  | 3c proiezione | 0,32 s | 0,41 s | 1,3× | 0,9× |
+  | **totale** | **12,1 s** | **27,7 s** | **2,3×** | 1,7× |
+
+- **Interpretazione**:
+  - **Covarianza (calcolo)**: SIMD vale **2,4×** (teorico 4× con 4 double per istruzione; il resto si perde in letture di C, cicli corti vicino alla diagonale, frequenza AVX). Resta ~2× anche in parallelo: SIMD e thread si **moltiplicano** quando il limite è il calcolo.
+  - **Z-score (memoria)**: SIMD non serve **già con 1 thread** (1,1×): anche senza SIMD un core legge quasi quanto la RAM gli dà per un'operazione così semplice.
+  - **Statistiche**: 1,7× con 1 thread (3 operazioni per valore: somma, min, max → un po' di calcolo), ma **nessun guadagno in parallelo**: con più thread la RAM è satura e le istruzioni vettoriali aspettano i dati come le scalari.
+  - **Conseguenza sullo speedup**: senza SIMD gli stadi scalano "meglio" (statistiche 6× invece di 3×, totale 5,7× invece di 4,2×) **solo perché il sequenziale è più lento**: lo speedup va sempre letto insieme al tempo assoluto. Il guadagno complessivo rispetto al codice più semplice (sequenziale senza SIMD, 27,7 s) è ~**9,6×** (SIMD + 8 thread, 2,88 s).
+  - Per il roofline: SIMD alza il "tetto" del calcolo, non quello della memoria.
+- **Attenzione al rumore**: in questa sessione la build con SIMD è risultata più lenta delle misure di P5 (sequenziale 12,1 contro 10,9 s; 16 thread 3,09 contro 2,11 s), e la power iteration con 16 thread ha una mediana anomala (0,30 s invece di ~0,0004 s). **[ipotesi]** macchina non scarica (altre applicazioni aperte) e, con 16 thread su 16 thread hardware, un thread sospeso dal sistema operativo blocca tutti alla barriera. **[da fare]** nelle misure finali: macchina scarica, alimentatore, e ripetere le misure di confronto nella stessa sessione (come fatto qui).
 
 ## Experimental setup
 
@@ -480,9 +511,88 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 - Problema incontrato: lanciando lo script da un terminale **PowerShell** (Windows) compare `ModuleNotFoundError: No module named 'numpy'`, perché il Python di Windows è un'installazione separata senza NumPy. Soluzione **[deciso]**: usare sempre il terminale **Ubuntu (WSL)**; aprire VS Code da Ubuntu con `code .` (in basso a sinistra "WSL: Ubuntu"), così ogni terminale integrato è Ubuntu. Tutto l'ambiente (compilatori, OpenMP, Archer, Python con NumPy) vive in WSL.
 - Build di misura `-O3 -march=native -fopenmp`; confronto senza SIMD `-fno-tree-vectorize`; report `-fopt-info-vec-optimized/-missed`; controllo race con `-fsanitize=thread` + Archer.
 
-### Metodologia
-- Thread: 1, 2, 4, 8, 16 (16 = thread hardware disponibili); oltre 16 = oversubscription, eventualmente misurata e presentata come tale.
-- ≥ 5 esecuzioni + 1-2 di warm-up scartate; mediana/media, dev. std, min, max; tempi con `omp_get_wtime()` o `steady_clock`, solo calcolo (niente I/O).
+### Metodologia sperimentale — le fasi
+Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per ogni fase: cosa si fa, con quali file, stato. Diventa il capitolo "Experimental setup" della relazione e la lista di controllo per le misure finali.
+
+#### Fase 1 – Dati
+- **Sintetici** (`scripts/generate_synthetic.py`, generatore NumPy con **seme fisso 42** → tabelle riproducibili, i file non vanno in git): rumore normale per colonna + 3 casi costruiti con risposta nota (colonna costante, colonna ~10⁸ ± 1, gruppo di 10 colonne con un'onda di periodo 180 righe = 90 min). Vedi "Dati sintetici" e D2.
+- **Dimensioni** e ruolo:
+  - 10⁶ × 500 (4 GB): tabella di riferimento per i tempi, sequenziale ≥ ~10 s (D7);
+  - 10⁶ × 100 (800 MB): sviluppo veloce e prime misure;
+  - 2·10⁵ × 500 (800 MB): validazione con Python delle versioni a D = 500 (NumPy su 4 GB userebbe troppa memoria);
+  - 20 000 × 100 (16 MB): ThreadSanitizer.
+- **Formato** binario unico (int64 N, int64 D, poi N·D double row-major), scritto in un solo punto per lingua (`scripts/matrix_io.py`, `src/matrix.cpp`); controllo della dimensione del file in lettura; controllo C++ ↔ NumPy su elementi scelti (`check_load`).
+- **ESA**: **[da fare]** script di ricampionamento (zero-order hold, 30 s), gestione della memoria (~9 GB per matrice).
+
+#### Fase 2 – Build
+| build | comando | uso |
+|---|---|---|
+| misura | `cmake -S . -B build` (Release: `-O3 -march=native -fopenmp`) | tutti i tempi |
+| senza SIMD | `cmake -S . -B build-novec -DENABLE_SIMD=OFF` (`-fno-tree-vectorize` + macro `omp simd` vuote) | confronto SIMD (P6) |
+| ThreadSanitizer | `CXX=clang++ cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=thread -g -O1"` | controllo race |
+- Report di vettorizzazione: `scripts/vectorization_report.sh` → `results/vectorization_report.txt`.
+- Compilatori: g++ 15.2 (misura), clang++ 21 (TSan + Archer).
+
+#### Fase 3 – Correttezza (prima di ogni misura)
+- **Contro un riferimento esterno**: ogni stadio salva i risultati e uno script Python li confronta con NumPy / scikit-learn (`validate_stats.py`, `validate_normalize.py`, `validate_covariance.py`, `validate_pca.py`).
+  - Tolleranze motivate: 10⁻¹⁰ relativa per le statistiche; per lo z-score tolleranza per colonna proporzionale al **condizionamento** |media|/std, perché anche il riferimento ha errore (D4); 10⁻¹⁰ per covarianza; autovettore confrontato a meno del segno.
+  - Controlli di proprietà: niente NaN, colonne costanti esattamente 0, z-score con media 0 e std 1, min-max in [0, 1], C simmetrica con diagonale 1.
+  - Controlli di significato: la PCA ritrova il gruppo nascosto (correlazione proiezione–onda 0,99).
+- **Sequenziale contro parallelo** (dentro i programmi C++): differenza massima stampata a ogni misura; attese differenze ~10⁻¹⁴ dove cambia l'ordine delle somme (riduzioni), **0 esatto** dove ogni elemento è calcolato allo stesso modo (normalizzazione, `par_cols`, 1 thread).
+- **Precisione numerica**: riferimento in `longdouble` per l'esperimento float/double e due passate/Welford (D3).
+
+#### Fase 4 – Controllo delle race (regola del corso)
+- Ogni versione parallela gira una volta sotto **ThreadSanitizer + Archer** prima delle misure, con 4 thread, schedule `static` e `dynamic,1`, sulla tabella 20 000 × 100:
+  `TSAN_OPTIONS=ignore_noninstrumented_modules=1 OMP_TOOL_LIBRARIES=/usr/lib/llvm-21/lib/libarcher.so OMP_NUM_THREADS=4 ./build-tsan/<programma> ...`
+- Controllo dello strumento: un programma con una race voluta viene segnalato; verificata la presenza delle chiamate `__tsan_*` nelle funzioni parallele.
+- Falso positivo noto: `pthread_mutex_lock` dentro `libomp` (runtime non instrumentato) → `ignore_noninstrumented_modules=1`.
+- Stato: **0 avvisi** su statistiche, varianti di riduzione, normalizzazione, covarianza (4 versioni), pipeline completa.
+- Limite: il false sharing non è una race e TSan non lo vede (si misura, P2).
+
+#### Fase 5 – Protocollo dei tempi
+- **Solo calcolo**: lettura e scrittura dei file fuori dal cronometro; output allocati prima.
+- Orologio `std::chrono::steady_clock` (mai `clock()`, che misura tempo di CPU sommato sui thread).
+- **Warm-up + ripetizioni** (`src/timing.hpp`, `time_runs`): 2 warm-up + 5 misure per gli stadi brevi; 1 warm-up + 5 misure per covarianza e pipeline (~11 s per esecuzione). Si riportano **mediana** (insensibile alle esecuzioni disturbate), media, deviazione standard campionaria, min, max.
+- **Prima scrittura contro regime**: la normalizzazione misura a parte le esecuzioni su output appena allocato (page fault, first touch) e quelle a regime (P3); nella pipeline il warm-up fa anche il first touch di Z.
+- **Speedup** = mediana sequenziale / mediana parallela, con il sequenziale misurato **nella stessa esecuzione o sessione** (il sequenziale varia tra sessioni, vedi fase 7).
+- Il sequenziale di riferimento è il miglior codice a 1 thread (con SIMD, senza runtime OpenMP: `if constexpr`, P3 e P5).
+- Unità derivate: GB/s (byte letti + scritti / tempo) per gli stadi di memoria, GFLOP/s (N·D·(D+1) per la covarianza) per il calcolo.
+- Uscita in **CSV** (`--csv`), una riga per misura con thread, schedule, chunk, N, D, statistiche dei tempi.
+
+#### Fase 6 – Parametri variati (esperimenti)
+| esperimento | parametri | programma / script | stato |
+|---|---|---|---|
+| strong scaling per stadio e pipeline | thread 1, 2, 4, 8, 16; D = 100 e 500 | `pca`, `scripts/run_threads.sh` | fatto (P5) |
+| strategie di riduzione e false sharing | 7 varianti × thread | `reduction_variants` | fatto (P2) |
+| first touch | output nuovo / già scritto | `normalize` | fatto (P3) |
+| decomposizione e sincronizzazione nella covarianza | critical / reduction / atomic / per colonne | `covariance` | fatto (P4) |
+| schedule e chunk | static, static,1, dynamic,1, dynamic,8, guided | `OMP_SCHEDULE` | fatto per la covarianza; **[da fare]** statistiche e z-score |
+| con / senza SIMD | `ENABLE_SIMD` | `build` vs `build-novec` | fatto (P6) |
+| accesso per righe / per colonne, AoS / SoA | layout | **[da fare]** | |
+| banda e picco | STREAM, frequenze | **[da fare]** | |
+| weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
+| cache (extra) | `perf` | **[da fare]** | |
+- Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.
+- Thread oltre 16 (oversubscription): non misurati per ora; eventualmente presentati come tali.
+
+#### Fase 7 – Ambiente, disturbi e misure finali
+- Hardware e software: vedi sopra (i7-13620H 6P + 4E, 16 thread; WSL 2 con topologia non reale; ~15 GiB). **[da fare]** frequenze, tipo di RAM, versioni di Ubuntu e kernel.
+- **Fonti di variabilità osservate**:
+  - stessa misura in sessioni diverse: sequenziale della pipeline 10,9 s (P5) contro 12,1 s (P6);
+  - core diversi (P/E, hyperthreading) → squilibrio con `static` oltre 4-8 thread (P4);
+  - con 16 thread su 16 thread hardware un thread sospeso dal sistema blocca tutti alla barriera (mediana anomala della power iteration in P6).
+- **Protocollo per le misure finali** **[da fare]**:
+  1. alimentatore collegato, profilo di prestazioni massimo di Windows, altre applicazioni chiuse;
+  2. un unico script che lancia **tutte** le misure di fila nella stessa sessione (stesse condizioni per tabelle e grafici);
+  3. CSV in `results/final/`, più un file con data, versione del codice (commit), compilatore e flag;
+  4. eventualmente più ripetizioni (es. 10) per le misure con deviazione standard alta;
+  5. **[da decidere]** prova con `OMP_PROC_BIND`/`OMP_PLACES` per legare i thread ai core (sotto WSL l'effetto va verificato).
+
+#### Fase 8 – Analisi
+- Speedup ed efficienza per stadio e per la pipeline (grafici come in `report/img_studio/make_charts_parallel.py`).
+- Banda (GB/s) e GFLOP/s contro i limiti misurati (STREAM) e teorici (picco FLOP) → **roofline** **[da fare]**.
+- Legge di **Amdahl** (quota degli stadi di memoria che cresce con i thread) e **Gustafson** (con il weak scaling).
+- Lettura dello speedup insieme ai tempi assoluti (P6: senza SIMD lo speedup sembra migliore solo perché il sequenziale è più lento).
 
 ## Results and analysis — ipotesi da verificare
 - **[ipotesi]** Matrice (800 MB) ≫ L3 (24 MiB): ogni passata legge dalla RAM → statistiche e normalizzazione limitate dalla banda di memoria; la covarianza (~D operazioni per elemento letto) più compute-bound → scala meglio.

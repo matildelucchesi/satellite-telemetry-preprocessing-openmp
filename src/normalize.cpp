@@ -1,4 +1,5 @@
 #include "normalize.hpp"
+#include "simd.hpp"
 
 #include <stdexcept>
 #include <vector>
@@ -28,7 +29,7 @@ void affine_columns(const Matrix& X, const std::vector<double>& offset_v,
     const auto do_row = [=](std::size_t i) {
         const double* __restrict row_in = x + i * D;
         double* __restrict row_out = y + i * D;
-        #pragma omp simd
+        OMP_SIMD
         for (std::size_t j = 0; j < D; ++j) {
             row_out[j] = (row_in[j] - offset[j]) * scale[j];
         }

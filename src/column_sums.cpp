@@ -1,4 +1,5 @@
 #include "column_sums.hpp"
+#include "simd.hpp"
 
 #include <omp.h>
 
@@ -28,7 +29,7 @@ void colsum_reduction(const Matrix& X, double* out) {
     #pragma omp parallel for schedule(runtime) reduction(+ : s[:D])
     for (std::size_t i = 0; i < N; ++i) {
         const double* __restrict row = x + i * D;
-        #pragma omp simd
+        OMP_SIMD
         for (std::size_t j = 0; j < D; ++j) {
             s[j] += row[j];
         }
@@ -51,7 +52,7 @@ void colsum_local_critical(const Matrix& X, double* out) {
         #pragma omp for schedule(runtime) nowait
         for (std::size_t i = 0; i < N; ++i) {
             const double* __restrict row = x + i * D;
-            #pragma omp simd
+            OMP_SIMD
             for (std::size_t j = 0; j < D; ++j) {
                 l[j] += row[j];
             }
@@ -77,7 +78,7 @@ void colsum_local_atomic(const Matrix& X, double* out) {
         #pragma omp for schedule(runtime) nowait
         for (std::size_t i = 0; i < N; ++i) {
             const double* __restrict row = x + i * D;
-            #pragma omp simd
+            OMP_SIMD
             for (std::size_t j = 0; j < D; ++j) {
                 l[j] += row[j];
             }
@@ -133,7 +134,7 @@ void colsum_shared(const Matrix& X, double* out, std::size_t tstride, std::size_
             #pragma omp for schedule(runtime)
             for (std::size_t i = 0; i < N; ++i) {
                 const double* __restrict row = x + i * D;
-                #pragma omp simd
+                OMP_SIMD
                 for (std::size_t j = 0; j < D; ++j) {
                     acc[j] += row[j];
                 }
@@ -142,7 +143,7 @@ void colsum_shared(const Matrix& X, double* out, std::size_t tstride, std::size_
             #pragma omp for schedule(runtime)
             for (std::size_t i = 0; i < N; ++i) {
                 const double* __restrict row = x + i * D;
-                #pragma omp simd
+                OMP_SIMD
                 for (std::size_t j = 0; j < D; ++j) {
                     acc[j * jstride] += row[j];
                 }

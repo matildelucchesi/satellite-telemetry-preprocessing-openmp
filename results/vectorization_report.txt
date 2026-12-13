@@ -1,0 +1,171 @@
+# gcc 15.2.0, flags: -std=c++20 -O3 -march=native -fopenmp -Isrc
+
+## src/stats.cpp — vectorized loops
+src/stats.cpp:39:35: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:47:31: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:57:35: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:111:35: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:148:13: optimized: basic block part vectorized using 16 byte vectors
+src/stats.cpp:152:57: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:157:39: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:167:35: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:173:57: optimized: loop vectorized using 32 byte vectors
+src/stats.cpp:178:39: optimized: loop vectorized using 32 byte vectors
+
+## src/stats.cpp — loops not vectorized (reason)
+src/stats.cpp:37:31: missed: couldn't vectorize loop
+src/stats.cpp:38:41: missed: couldn't vectorize loop
+src/stats.cpp:40:21: missed: not vectorized: complicated access pattern.
+src/stats.cpp:55:31: missed: couldn't vectorize loop
+src/stats.cpp:56:41: missed: couldn't vectorize loop
+src/stats.cpp:58:27: missed: not vectorized: complicated access pattern.
+src/stats.cpp:65:31: missed: couldn't vectorize loop
+src/stats.cpp:81:13: missed: not vectorized: statement can throw an exception: resx 9
+src/stats.cpp:86:13: missed: not vectorized: statement can throw an exception: resx 9
+src/stats.cpp:91:13: missed: not vectorized: statement can throw an exception: resx 37
+src/stats.cpp:106:31: missed: couldn't vectorize loop
+src/stats.cpp:109:46: missed: couldn't vectorize loop
+src/stats.cpp:111:35: missed: couldn't vectorize loop
+src/stats.cpp:112:21: missed: not vectorized: complicated access pattern.
+src/stats.cpp:121:31: missed: couldn't vectorize loop
+src/stats.cpp:128:13: missed: not vectorized: statement can throw an exception: resx 51
+src/stats.cpp:148:13: missed: couldn't vectorize loop
+src/stats.cpp:154:50: missed: couldn't vectorize loop
+src/stats.cpp:157:30: missed: not vectorized: complicated access pattern.
+src/stats.cpp:175:50: missed: couldn't vectorize loop
+src/stats.cpp:178:39: missed: not vectorized: complicated access pattern.
+src/stats.cpp:186:31: missed: couldn't vectorize loop
+
+## src/normalize.cpp — vectorized loops
+src/normalize.cpp:29:16: optimized: basic block part vectorized using 16 byte vectors
+src/normalize.cpp:34:35: optimized: loop vectorized using 32 byte vectors
+src/normalize.cpp:73:31: optimized: loop vectorized using 32 byte vectors
+
+## src/normalize.cpp — loops not vectorized (reason)
+src/normalize.cpp:11:100: missed: not vectorized: statement can throw an exception: std::invalid_argument::invalid_argument (_40, "normalize: sizes of input, statistics and output do not match");
+src/normalize.cpp:30:49: missed: couldn't vectorize loop
+src/normalize.cpp:34:35: missed: not vectorized: complicated access pattern.
+src/normalize.cpp:42:19: missed: couldn't vectorize loop
+src/normalize.cpp:46:35: missed: couldn't vectorize loop
+src/normalize.cpp:56:31: missed: couldn't vectorize loop
+src/normalize.cpp:76:55: missed: not vectorized: statement can throw an exception: D.89103 = {anonymous}::inverse_or_zero (&range); [return slot optimization]
+
+## src/covariance.cpp — vectorized loops
+src/covariance.cpp:18:35: optimized: loop vectorized using 32 byte vectors
+src/covariance.cpp:39:39: optimized: loop vectorized using 32 byte vectors
+src/covariance.cpp:53:43: optimized: loop vectorized using 32 byte vectors
+src/covariance.cpp:71:35: optimized: loop vectorized using 32 byte vectors
+src/covariance.cpp:118:13: optimized: basic block part vectorized using 16 byte vectors
+src/covariance.cpp:132:39: optimized: loop vectorized using 32 byte vectors
+src/covariance.cpp:151:62: optimized: loop vectorized using 32 byte vectors
+src/covariance.cpp:168:13: optimized: basic block part vectorized using 16 byte vectors
+src/covariance.cpp:194:13: optimized: basic block part vectorized using 16 byte vectors
+
+## src/covariance.cpp — loops not vectorized (reason)
+src/covariance.cpp:15:31: missed: couldn't vectorize loop
+src/covariance.cpp:33:36: missed: couldn't vectorize loop
+src/covariance.cpp:48:35: missed: couldn't vectorize loop
+src/covariance.cpp:50:40: missed: couldn't vectorize loop
+src/covariance.cpp:51:40: missed: couldn't vectorize loop
+src/covariance.cpp:54:40: missed: not vectorized: complicated access pattern.
+src/covariance.cpp:63:41: missed: couldn't vectorize loop
+src/covariance.cpp:70:31: missed: couldn't vectorize loop
+src/covariance.cpp:81:8: missed: not vectorized: vectorization is not profitable.
+src/covariance.cpp:88:31: missed: couldn't vectorize loop
+src/covariance.cpp:95:8: missed: not vectorized: vectorization is not profitable.
+src/covariance.cpp:103:31: missed: couldn't vectorize loop
+src/covariance.cpp:118:13: missed: couldn't vectorize loop
+src/covariance.cpp:131:35: missed: couldn't vectorize loop
+src/covariance.cpp:151:13: missed: couldn't vectorize loop
+src/covariance.cpp:168:13: missed: couldn't vectorize loop
+src/covariance.cpp:170:40: missed: couldn't vectorize loop
+src/covariance.cpp:172:35: missed: couldn't vectorize loop
+src/covariance.cpp:173:39: missed: couldn't vectorize loop
+src/covariance.cpp:175:43: missed: couldn't vectorize loop
+src/covariance.cpp:176:37: missed: not vectorized: no vectype for stmt: _49 = *_48;
+src/covariance.cpp:178:25: missed: couldn't vectorize loop
+src/covariance.cpp:194:13: missed: couldn't vectorize loop
+src/covariance.cpp:195:33: missed: couldn't vectorize loop
+src/covariance.cpp:202:40: missed: couldn't vectorize loop
+
+## src/pca.cpp — vectorized loops
+src/pca.cpp:18:5: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:20:17: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:36:21: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:50:22: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:65:28: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:90:35: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:139:13: optimized: basic block part vectorized using 8 byte vectors
+src/pca.cpp:151:27: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:164:36: optimized: loop vectorized using 32 byte vectors
+src/pca.cpp:177:21: optimized: basic block part vectorized using 16 byte vectors
+src/pca.cpp:202:13: optimized: basic block part vectorized using 16 byte vectors
+
+## src/pca.cpp — loops not vectorized (reason)
+src/pca.cpp:29:31: missed: couldn't vectorize loop
+src/pca.cpp:48:22: missed: couldn't vectorize loop
+src/pca.cpp:56:6: missed: not vectorized: unsupported use in stmt.
+src/pca.cpp:61:31: missed: couldn't vectorize loop
+src/pca.cpp:74:13: missed: not vectorized: statement can throw an exception: resx 13
+src/pca.cpp:77:90: missed: not vectorized: statement can throw an exception: std::invalid_argument::invalid_argument (_56, "power_iteration_seq: C must be square and non-empty");
+src/pca.cpp:81:23: missed: not vectorized: statement can throw an exception: D.103328 = {anonymous}::start_vector (D_19); [return slot optimization]
+src/pca.cpp:83:41: missed: couldn't vectorize loop
+src/pca.cpp:87:81: missed: not vectorized: statement can throw an exception: std::runtime_error::runtime_error (_45, "power_iteration_seq: C v = 0 (C is zero?)");
+src/pca.cpp:100:28: missed: not vectorized: statement can throw an exception: {anonymous}::fix_sign_and_eigenvalue (C_18(D), r_20(D));
+src/pca.cpp:104:6: missed: not vectorized: vectorization is not profitable.
+src/pca.cpp:108:70: missed: not vectorized: statement can throw an exception: std::invalid_argument::invalid_argument (_24, "project_seq: sizes do not match");
+src/pca.cpp:113:31: missed: couldn't vectorize loop
+src/pca.cpp:118:13: missed: not vectorized: statement can throw an exception: resx 19
+src/pca.cpp:121:90: missed: not vectorized: statement can throw an exception: std::invalid_argument::invalid_argument (_47, "power_iteration_par: C must be square and non-empty");
+src/pca.cpp:124:23: missed: not vectorized: statement can throw an exception: D.103388 = {anonymous}::start_vector (D_7); [return slot optimization]
+src/pca.cpp:139:13: missed: not vectorized: number of iterations cannot be computed.
+src/pca.cpp:140:25: missed: couldn't vectorize loop
+src/pca.cpp:144:26: missed: couldn't vectorize loop
+src/pca.cpp:149:56: missed: couldn't vectorize loop
+src/pca.cpp:162:56: missed: couldn't vectorize loop
+src/pca.cpp:184:77: missed: not vectorized: statement can throw an exception: std::runtime_error::runtime_error (_39, "power_iteration_par: C v = 0 (C is zero?)");
+src/pca.cpp:187:28: missed: not vectorized: statement can throw an exception: {anonymous}::fix_sign_and_eigenvalue (C_6(D), r_8(D));
+src/pca.cpp:195:70: missed: not vectorized: statement can throw an exception: std::invalid_argument::invalid_argument (_20, "project_par: sizes do not match");
+src/pca.cpp:202:13: missed: couldn't vectorize loop
+src/pca.cpp:204:22: missed: couldn't vectorize loop
+
+## src/column_sums.cpp — vectorized loops
+src/column_sums.cpp:17:35: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:29:62: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:34:16: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:44:13: optimized: basic block part vectorized using 16 byte vectors
+src/column_sums.cpp:57:20: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:62:35: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:73:13: optimized: basic block part vectorized using 16 byte vectors
+src/column_sums.cpp:83:20: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:99:13: optimized: basic block part vectorized using 16 byte vectors
+src/column_sums.cpp:126:13: optimized: basic block part vectorized using 16 byte vectors
+src/column_sums.cpp:139:26: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:148:36: optimized: loop vectorized using 32 byte vectors
+src/column_sums.cpp:156:35: optimized: loop vectorized using 32 byte vectors
+
+## src/column_sums.cpp — loops not vectorized (reason)
+src/column_sums.cpp:15:31: missed: couldn't vectorize loop
+src/column_sums.cpp:18:26: missed: not vectorized: complicated access pattern.
+src/column_sums.cpp:29:13: missed: couldn't vectorize loop
+src/column_sums.cpp:31:46: missed: couldn't vectorize loop
+src/column_sums.cpp:34:26: missed: not vectorized: complicated access pattern.
+src/column_sums.cpp:44:13: missed: couldn't vectorize loop
+src/column_sums.cpp:54:50: missed: couldn't vectorize loop
+src/column_sums.cpp:57:30: missed: not vectorized: complicated access pattern.
+src/column_sums.cpp:73:13: missed: not vectorized: number of iterations cannot be computed.
+src/column_sums.cpp:80:50: missed: couldn't vectorize loop
+src/column_sums.cpp:83:30: missed: not vectorized: complicated access pattern.
+src/column_sums.cpp:87:35: missed: couldn't vectorize loop
+src/column_sums.cpp:88:21: missed: couldn't vectorize loop
+src/column_sums.cpp:99:13: missed: couldn't vectorize loop
+src/column_sums.cpp:101:46: missed: couldn't vectorize loop
+src/column_sums.cpp:102:35: missed: couldn't vectorize loop
+src/column_sums.cpp:103:21: missed: couldn't vectorize loop
+src/column_sums.cpp:126:13: missed: couldn't vectorize loop
+src/column_sums.cpp:136:54: missed: couldn't vectorize loop
+src/column_sums.cpp:139:28: missed: not vectorized: complicated access pattern.
+src/column_sums.cpp:145:54: missed: couldn't vectorize loop
+src/column_sums.cpp:148:36: missed: not vectorized: not suitable for strided load _45 = *_44;
+src/column_sums.cpp:155:31: missed: couldn't vectorize loop
+src/column_sums.cpp:157:56: missed: not vectorized: complicated access pattern.

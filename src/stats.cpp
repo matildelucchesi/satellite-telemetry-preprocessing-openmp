@@ -1,4 +1,5 @@
 #include "stats.hpp"
+#include "simd.hpp"
 
 #include <cmath>
 
@@ -151,7 +152,7 @@ ColumnStats stats_two_pass_corrected_par(const Matrix& X) {
         #pragma omp for schedule(runtime) reduction(+ : s[:D]) reduction(min : lo[:D]) reduction(max : hi[:D])
         for (std::size_t i = 0; i < N; ++i) {
             const double* __restrict row = x + i * D;
-            #pragma omp simd
+            OMP_SIMD
             for (std::size_t j = 0; j < D; ++j) {
                 const double v = row[j];
                 s[j] += v;
@@ -172,7 +173,7 @@ ColumnStats stats_two_pass_corrected_par(const Matrix& X) {
         #pragma omp for schedule(runtime) reduction(+ : q[:D], c[:D])
         for (std::size_t i = 0; i < N; ++i) {
             const double* __restrict row = x + i * D;
-            #pragma omp simd
+            OMP_SIMD
             for (std::size_t j = 0; j < D; ++j) {
                 const double d = row[j] - mean[j];
                 q[j] += d * d;
