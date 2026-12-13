@@ -19,7 +19,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 ## Dataset
 - ESA Anomaly Dataset, Mission1 — Zenodo 12528695, licenza CC BY 3.0 IGO; benchmark: github.com/kplabs-pl/ESA-ADB. **[da fare]** citazione completa (BibTeX) per relazione e README.
 - 76 canali, ~14 anni; timestamp irregolari → ricampionamento su griglia fissa (zero-order hold, 1 campione ogni 30 s, come ESA-ADB), fatto una volta in Python, non incluso nei tempi.
-- Dimensione stimata dopo ricampionamento: ~15·10⁶ righe × 76 → ~9 GB in double. **[da fare]** verificare N reale e decidere come gestirlo con la RAM disponibile.
+- Dimensione reale dopo il ricampionamento: **N = 14 728 320 righe × D = 76** → 8,95 GB in double (`data/esa_mission1.bin`, D8). **[da fare]** gestione della memoria (punto 8): X + Z = 18 GB non stanno nei ~15 GiB di WSL.
 - Sviluppo su matrice sintetica 10⁶ × 100 double = 10⁸ elementi × 8 B = **800 MB** (1,6 GB con una seconda matrice per l'output normalizzato).
 
 ### Dati sintetici
@@ -70,6 +70,29 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - stessa formula in `float` → varianza **−3,2·10⁹** (negativa, impossibile);
   - conferma che l'ingrediente 3 fa emergere la cancellazione catastrofica; da confrontare con due passate e Welford nel codice C++.
 - Verifica sulla matrice grande: colonna 0 dev. std = 0 esatta; colonna 1 media 10⁸, dev. std 1,0004; primo autovalore della covarianza (dopo z-score, senza la colonna costante) 8,24, i successivi ≈ 1,02.
+
+### D8 – Dati ESA: download e ricampionamento (`scripts/prepare_esa.py`) **[deciso]**
+- **Download**: `ESA-Mission1.zip` (3,78 GB) dal record Zenodo **12528696** (la versione 1.0; 12528695 è il DOI "concetto" che punta sempre all'ultima versione), salvato in `data/esa/` (fuori da git). **MD5 verificato** contro quello pubblicato da Zenodo: `80750189d171f5f398fb3d96c49df12b`.
+- **Contenuto**: `channels/channel_1.zip … channel_76.zip` (un file per canale), `channels.csv` (sottosistema, unità fisica, gruppo, se è un canale "target" del benchmark), `labels.csv` e `anomaly_types.csv` (anomalie annotate), `telecommands/` (699 telecomandi: **non usati**, la traccia chiede la tabella dei sensori).
+  - Ogni canale è una serie pandas di `float32` con timestamp irregolari: per esempio channel_12 ha 14,3 milioni di campioni, passo mediano 0,375 s, ma con buchi fino a ~6 ore (21 330 s). Periodo: 2000-01-01 → 2013-12-31.
+  - I valori sono **già scalati da ESA** (anonimizzati) in [0, 1]: le unità fisiche vere non sono note.
+- **Metodo = quello di ESA-ADB** (letto nel loro `notebooks/data-prep/Mission1_semisupervised_prep_from_raw.py`), per poter dire "stessa preparazione del benchmark":
+  - griglia fissa **ogni 30 s**, dal primo campione (arrotondato per difetto ai 30 s) all'ultimo;
+  - **zero-order hold**: il valore in un istante della griglia è l'ultimo campione originale preso in quell'istante o prima (il sensore "tiene" il valore finché non arriva il successivo). Prima del primo campione di un canale si usa il suo primo valore (ESA-ADB: `iloc[0] = param_df.iloc[0]`);
+  - i canali **4–11** sono contatori monotoni (crescono sempre): come ESA-ADB, si sostituiscono con la **differenza** tra campioni consecutivi. Senza questo, un contatore che cresce per 14 anni dominerebbe varianza e PCA senza dire nulla sul comportamento del satellite. Colonna `derivative` nel file dei metadati.
+  - Implementazione dello ZOH: per ogni istante della griglia, `np.searchsorted` trova l'indice dell'ultimo campione ≤ t (ricerca binaria) → un'operazione vettoriale per canale, senza cicli Python.
+- **Memoria dello script**: la tabella finale è 9 GB e la RAM di WSL ~15 GiB. Lo script ricampiona **un canale alla volta** in un file temporaneo per colonna (118 MB ciascuno), poi copia le colonne nel file finale per righe **a blocchi di 2²⁰ righe** (riga per riga = row-major, D1). Così in memoria ci sono solo un canale e un blocco. (Il picco di "memoria residente" misurato, 11 GB, conta anche le pagine dei file mappati in memoria, che il sistema può liberare.)
+- **Output**: `data/esa_mission1.bin`, stesso formato dei sintetici (D2), **N = 14 728 320, D = 76, 8,95 GB**; `data/esa_mission1.columns.csv` (indice colonna → canale, sottosistema, unità, gruppo, target, derivata). Opzioni `--step`, `--start`, `--end` per griglie diverse o sottoinsiemi di anni (utile per il punto 8).
+- **Controlli**:
+  - dimensione del file = 16 + 8·N·D; header (N, D) corretto; **0 NaN**;
+  - **controllo indipendente con pandas**: per alcuni canali scelti a caso, il ricampionamento di pandas (`reindex(method="ffill")`, quello di ESA-ADB) dà valori **identici bit per bit** (`np.array_equal`). Prova su un mese (gennaio 2000): **tutti i 76 canali identici**; tabella completa: 5 canali a caso identici;
+  - il lettore C++ (`build/check_load`) legge il file: N, D corretti, blocco allineato a 64 B.
+  - Processo: alla prima prova un canale (channel_74) differiva **solo nella prima riga**: lì pandas lascia NaN e `bfill` copia il valore ricampionato successivo, mentre lo script (come ESA-ADB) usa il primo campione originale. Abbiamo tenuto la regola di ESA-ADB e reso il controllo esplicito su quel caso.
+- **Tempo**: ~3,5 minuti (fuori dai tempi misurati, come richiesto).
+- **Prime osservazioni sui dati** (campione di 1 riga ogni 97):
+  - nessuna colonna esattamente costante, ma deviazioni standard da **1,6·10⁻⁸** a 0,35: alcuni canali sono **quasi costanti** (es. pochi valori distinti, 2–17). Lo z-score di questi canali divide per un numero minuscolo → valori enormi dove il canale cambia. Collegato al **[da fare]** di D4 (soglia sulla std, come scikit-learn): da decidere quando si lancia la pipeline sui dati ESA.
+  - molti canali hanno pochi valori distinti (sensori quantizzati o di stato): normale per la telemetria.
+- Il pickle (formato dei file ESA) può eseguire codice quando si apre: lo script lo usa come ESA-ADB, ma solo sull'archivio ufficiale con MD5 controllato (scritto anche nel commento dello script).
 
 ## Algorithm description
 
@@ -772,7 +795,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
   - 2·10⁵ × 500 (800 MB): validazione con Python delle versioni a D = 500 (NumPy su 4 GB userebbe troppa memoria);
   - 20 000 × 100 (16 MB): ThreadSanitizer.
 - **Formato** binario unico (int64 N, int64 D, poi N·D double row-major), scritto in un solo punto per lingua (`scripts/matrix_io.py`, `src/matrix.cpp`); controllo della dimensione del file in lettura; controllo C++ ↔ NumPy su elementi scelti (`check_load`).
-- **ESA**: **[da fare]** script di ricampionamento (zero-order hold, 30 s), gestione della memoria (~9 GB per matrice).
+- **ESA**: ricampionamento fatto (`scripts/prepare_esa.py`, D8): 14 728 320 × 76, 8,95 GB. **[da fare]** gestione della memoria (~9 GB per matrice).
 
 #### Fase 2 – Build
 | build | comando | uso |

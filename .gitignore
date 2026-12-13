@@ -17,3 +17,6 @@ report/guida_studio.pdf
 
 # Course slides (copyright of the course, not published)
 docs/
+
+# Python bytecode cache
+__pycache__/
