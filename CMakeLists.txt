@@ -59,3 +59,7 @@ target_link_libraries(reduction_variants PRIVATE matrix)
 # Layout experiment: row-major by rows, row-major by columns, column-major by columns
 add_executable(layout src/layout_main.cpp)
 target_link_libraries(layout PRIVATE matrix)
+
+# Memory bandwidth benchmark (STREAM-style): memory roof for the roofline
+add_executable(bandwidth src/bandwidth_main.cpp)
+target_link_libraries(bandwidth PRIVATE matrix)

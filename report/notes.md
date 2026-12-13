@@ -142,7 +142,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - 10⁶ × 100: errore relativo massimo 2,2·10⁻¹⁶ (media), 2,6·10⁻¹⁴ (std vs NumPy), 3,8·10⁻¹³ (std vs scikit-learn); min e max identici. Differenze dovute solo all'ordine delle somme (NumPy usa la somma a coppie).
   - Colonna 0 (costante): dev. std **esattamente 0**. Colonna 1 (centro 10⁸): dev. std 1,000439 (corretta, contro 0,0 della formula veloce).
 - **Primo tempo** (sequenziale, `-O3 -march=native`, 10⁶ × 100): **0,10 s** per le due passate.
-  - **[ipotesi]** 2 passate × 800 MB in 0,10 s ≈ 16 GB/s letti: ordine di grandezza della banda di memoria → stadio limitato dalla memoria; da confrontare con STREAM.
+  - **[ipotesi]** 2 passate × 800 MB in 0,10 s ≈ 16 GB/s letti: ordine di grandezza della banda di memoria → stadio limitato dalla memoria; da confrontare con STREAM. → verificato in P9: un core legge 14–20 GB/s.
   - **[risolto → D7]** il requisito "sequenziale ≥ ~10 s" è lontano: servirà una matrice più grande (ESA completa) e/o la pipeline completa (covarianza è molto più costosa); da decidere quando la pipeline è completa. Le misure vere vanno ripetute ≥ 5 volte con warm-up.
 - **Esperimento numerico (traccia, punto 4)**: `build/stats_precision <matrice> <cartella>` + `scripts/precision_stats.py`.
   - Implementazione: `stats_two_pass_seq<T, Acc>` e `stats_welford_seq<T, Acc>` sono template su tipo dei dati `T` e tipo degli accumulatori `Acc`; istanziati per (double, double), (float, float), (float, double). La matrice `float` è una copia arrotondata dei dati double (`to_float`), creata fuori dalla misura.
@@ -294,7 +294,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   | 8 | 0,029 s | 3,6 | 0,126 s | 4,0 |
   | 16 | 0,045 s | 2,4 | 0,144 s | 3,2 |
 
-  - **[ipotesi]** lo speedup si ferma a ~4: lo stadio è **limitato dalla banda di memoria**. Con 8 thread su 10⁶ × 500: 2 passate × 4 GB in 0,126 s ≈ **63 GB/s**, vicino alla banda teorica di una DDR5 a due canali (da verificare: tipo di RAM e STREAM). Il sequenziale legge ~17 GB/s: un solo core non satura la memoria, qualche thread sì, poi aggiungere thread non serve.
+  - **[ipotesi]** lo speedup si ferma a ~4: lo stadio è **limitato dalla banda di memoria**. Con 8 thread su 10⁶ × 500: 2 passate × 4 GB in 0,126 s ≈ **63 GB/s**, vicino alla banda teorica di una DDR5 a due canali (verificato in P9: DDR5-5200 a due canali, teorico 83,2 GB/s, misurato 55–65 GB/s). Il sequenziale legge ~17 GB/s: un solo core non satura la memoria, qualche thread sì, poi aggiungere thread non serve.
   - **[ipotesi]** con 16 thread peggiora: hyperthreading (due thread sullo stesso core non aumentano la banda) + E-core più lenti con `static` (squilibrio) + più copie private da combinare.
   - Speedup con 2 thread > 2 su 10⁶ × 100: misure rumorose (dev. std del sequenziale fino a 0,026 s, WSL + altre applicazioni). **[da fare]** misure finali con macchina scarica, alimentatore collegato, più ripetizioni; salvarle in CSV in `results/`.
 - **[da fare]** varianti da confrontare (richieste dalla traccia): somme parziali per thread scritte a mano (+ combinazione con `critical` / `atomic`), con e senza padding (`alignas(64)`) per il false sharing; layout per colonne; schedule static/dynamic/guided con chunk diversi; build senza SIMD (`-fno-tree-vectorize`).
@@ -366,7 +366,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   | first touch, parallelo | 1,65 s | 0,83 s | 0,46 s | 0,47 s | **0,28 s** |
 
   - Sequenziale: steady ~0,41–0,47 s (17–20 GB/s), first touch ~1,7 s.
-  - **Speedup steady ~2,8×** (8 thread), poi fermo: stadio **limitato dalla banda di memoria** (~1 sottrazione + 1 moltiplicazione ogni 16 byte). Banda utile ~53 GB/s; con il *write-allocate* (la linea di output viene prima letta, poi scritta) il traffico vero è ~1,5× → ~80 GB/s **[ipotesi]** da confrontare con STREAM (che misura allo stesso modo, ad es. il kernel "copy"/"scale").
+  - **Speedup steady ~2,8×** (8 thread), poi fermo: stadio **limitato dalla banda di memoria** (~1 sottrazione + 1 moltiplicazione ogni 16 byte). Banda utile ~53 GB/s; con il *write-allocate* (la linea di output viene prima letta, poi scritta) il traffico vero è ~1,5× → ~80 GB/s → verificato in P9: STREAM `scale` misura ~48–55 GB/s con la stessa convenzione, quindi lo z-score è al limite.
   - Speedup più basso delle statistiche (P1, ~4×): qui si scrive anche, e le scritture costano più delle letture.
   - **First touch scala meglio (~6× con 16 thread)**: i page fault sono gestiti dal kernel in parallelo, uno per thread, ed è lavoro di CPU (azzerare la pagina, aggiornare le tabelle) più che di banda. Con un solo nodo NUMA (WSL) il first touch non decide *dove* sta la memoria, ma conta comunque che la prima scrittura avvenga in parallelo.
   - **Conseguenza per la pipeline** **[deciso]**: l'output Z va scritto la prima volta dal ciclo parallelo (niente inizializzazione sequenziale, es. `std::fill` o `std::vector<double>(n)` che azzera), così i page fault si dividono tra i thread.
@@ -549,6 +549,34 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Proiezione PCA: non misurata qui (la pipeline fissa lo schedule da sola); il ciclo ha la stessa forma dello z-score (righe uguali, memoria), quindi ci si aspetta lo stesso comportamento.
 - **[deciso]** pipeline: `static` (chunk di default = N / thread) per statistiche, normalizzazione e proiezione: semplice, senza costi di coda, al livello dei migliori; `dynamic,8` resta per la covarianza (lavoro sbilanciato, P4). Confronto con la covarianza: lo schedule conta **quando il lavoro per iterazione è diverso** (triangolo) o il calcolo domina, non negli stadi limitati dalla memoria.
 
+### P9 – Banda di memoria misurata (benchmark in stile STREAM) **[deciso]**
+- **Perché**: per dire se uno stadio è "limitato dalla memoria" serve il limite vero della macchina, non un'ipotesi; è anche il "tetto" della memoria nel roofline.
+- **Banda teorica**: 2 moduli **DDR5-5200** da 16 GB (Corsair CMS5X16G1A56C48A2, letti da Windows con `Get-CimInstance Win32_PhysicalMemory`), uno per controller → **2 canali da 64 bit**: 5200·10⁶ trasferimenti/s × 8 B × 2 = **83,2 GB/s**.
+- **Programma** `src/bandwidth_main.cpp` (`bandwidth [n] [csv]`): i 5 kernel di STREAM (McCalpin 1995) riscritti con OpenMP: `read` (somma, solo lettura), `copy`, `scale`, `add`, `triad`; array da 50·10⁶ double (400 MB l'uno, ≫ L3); prima scrittura parallela con lo stesso `static` dei kernel; 2 warm-up + 10 misure; si riporta il **migliore** (come STREAM) e la **mediana**; risultato controllato. Byte contati come STREAM (ogni array una volta): **non** include il *write-allocate*. TSan: 0 avvisi. Scelto di scriverlo invece di scaricare `stream.c` per usare lo stesso compilatore, flag, `timing.hpp` e CSV del progetto; da citare come "STREAM-like".
+- **Risultati** (GB/s, migliore / mediana; `results/bandwidth.csv` + prove ripetute a 6–16 thread con array da 800 MB):
+
+  | thread | 1 | 2 | 4 | 8 | 10 | 12 | 16 |
+  |---|---|---|---|---|---|---|---|
+  | read | 13,8 | 27,2 | 40,6 | 55–57 | 61 | **65–67** | 25–53 (mediana 13–40) |
+  | scale | 20,1 | 29,5 | 47,5 | 48,3 | — | — | 31 |
+  | triad | 21,9 | 33,6 | 48,0 | 50–52 | 54 | **54–55** | 37–53 (mediana 33–49) |
+
+- **Interpretazione**:
+  - **Un core non satura la memoria** (14–22 GB/s): ogni core ha un numero limitato di richieste in volo verso la RAM (latenza ~100 ns). Servono 4–8 thread per arrivare al limite.
+  - **Limite pratico ≈ 55 GB/s** per lettura + scrittura (triad, scale) e **≈ 60–65 GB/s** per sola lettura = 65–80 % del teorico (normale: la RAM non trasferisce mai al 100 %, refresh, cambi di direzione lettura/scrittura). Con il write-allocate il traffico vero di copy/scale è 1,5× quello contato → ~72 GB/s **[ipotesi]**, vicino al teorico.
+  - **16 thread instabile**: migliore a volte buono, mediana molto più bassa e molto variabile; con 12 thread no. Con 16 thread su 16 thread hardware non resta nessun thread libero per Windows / WSL: se il sistema sospende un thread, con `static` tutti aspettano lui alla fine del ciclo. I kernel durano 10–50 ms, quindi un'interruzione pesa molto. Stessa spiegazione delle anomalie a 16 thread di P5/P6 e del peggioramento 8 → 16 nelle statistiche. **[deciso]** in relazione: limite di riferimento dalle misure a 8–12 thread; i 16 thread dichiarati come instabili su questa macchina (WSL 2 + core ibridi).
+- **Confronto con gli stadi** (stessa convenzione di conteggio dei byte):
+
+  | stadio | GB/s misurati (8–16 thread) | limite STREAM corrispondente | conclusione |
+  |---|---|---|---|
+  | statistiche (`rows_par`, `colmajor_par`) | 56–63 (P1, P7) | read 55–65 | **al limite della memoria** |
+  | z-score / min-max | ~53 (P3) | scale ~48–55 | **al limite della memoria** |
+  | proiezione (legge Z, 4 GB) | ~50 (0,08 s, P6) | read 55–65 | vicino al limite |
+  | covarianza | ~2 (4 GB in ~2 s) | — | **molto sotto**: limitata dal calcolo |
+
+  → conferma con un numero misurato la divisione degli stadi in "memoria" e "calcolo" (P5, P6): gli stadi di memoria non possono scalare oltre ~4× (55 GB/s / 14–17 GB/s di un core), che è proprio lo speedup osservato.
+- **[da fare]** roofline: serve il picco di calcolo (P-core AVX2: 2 FMA × 4 double × 2 = 16 FLOP/ciclo per core; frequenze reali) e l'intensità aritmetica di ogni stadio.
+
 ## Experimental setup
 
 ### Hardware
@@ -556,7 +584,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 - WSL 2 riporta una topologia non reale ("8 core × 2 thread", hypervisor Microsoft): la distinzione P/E non è visibile da Linux → da dichiarare.
 - SIMD: SSE4.2, AVX, **AVX2**, **FMA**; nessun AVX-512 → 4 double (8 float) per istruzione vettoriale.
 - Cache (come riportate da WSL, valori approssimati): L1d 48 KiB per core, L3 24 MiB condivisa.
-- Memoria: ~15 GiB visibili da WSL (+ 4 GiB swap), 1 nodo NUMA. **[da fare]** RAM totale della macchina e tipo/frequenza (per la banda teorica).
+- Memoria: **32 GB DDR5-5200** (2 × 16 GB Corsair, due canali), banda teorica **83,2 GB/s**; banda misurata ~55 GB/s (lettura + scrittura) e ~60–65 GB/s (sola lettura), vedi P9. ~15 GiB visibili da WSL (+ 4 GiB swap), 1 nodo NUMA.
 
 ### Software
 - Repository, build e dati nel file system Linux di WSL 2 (`/home/...`), non in `/mnt/c`: l'accesso da WSL 2 al file system Windows passa da un layer di condivisione lento. **[deciso]**
@@ -626,7 +654,8 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | schedule e chunk | static, static,1, dynamic,1, dynamic,8, guided (+ chunk 64, 4096) | `OMP_SCHEDULE`, `scripts/run_schedules.sh` | fatto (P4 covarianza, P8 statistiche e normalizzazione) |
 | con / senza SIMD | `ENABLE_SIMD` | `build` vs `build-novec` | fatto (P6) |
 | accesso per righe / per colonne, AoS / SoA | layout | `layout` | fatto (P7) |
-| banda e picco | STREAM, frequenze | **[da fare]** | |
+| banda di memoria | kernel STREAM, thread 1–16 | `bandwidth` | fatto (P9) |
+| picco di calcolo | frequenze, FLOP/ciclo | **[da fare]** | |
 | weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
 | cache (extra) | `perf` | **[da fare]** | |
 - Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.
@@ -687,7 +716,7 @@ Messaggi principali emersi da P1–P7, già pronti per le sezioni "Results" e "D
 
 ### Possibili figure per la relazione
 - speedup per stadio con 1–16 thread, D = 100 e 500 (P5) con la retta ideale;
-- GB/s per stadio contro la banda STREAM (**[da fare]**) → mostra la saturazione;
+- GB/s per stadio contro la banda STREAM (dati in P9) → mostra la saturazione;
 - quota di tempo per stadio con più thread (Amdahl);
 - barre: varianti di riduzione e false sharing (P2), schedule della covarianza (P4);
 - con / senza SIMD per stadio (P6), con 1 e 8 thread;
