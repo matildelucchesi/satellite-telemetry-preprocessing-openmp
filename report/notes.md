@@ -19,7 +19,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 ## Dataset
 - ESA Anomaly Dataset, Mission1 — Zenodo 12528695, licenza CC BY 3.0 IGO; benchmark: github.com/kplabs-pl/ESA-ADB. **[da fare]** citazione completa (BibTeX) per relazione e README.
 - 76 canali, ~14 anni; timestamp irregolari → ricampionamento su griglia fissa (zero-order hold, 1 campione ogni 30 s, come ESA-ADB), fatto una volta in Python, non incluso nei tempi.
-- Dimensione reale dopo il ricampionamento: **N = 14 728 320 righe × D = 76** → 8,95 GB in double (`data/esa_mission1.bin`, D8). **[da fare]** gestione della memoria (punto 8): X + Z = 18 GB non stanno nei ~15 GiB di WSL.
+- Dimensione reale dopo il ricampionamento: **N = 14 728 320 righe × D = 76** → 8,95 GB in double (`data/esa_mission1.bin`, D8). Gestione della memoria: z-score in-place + caricamento senza page cache (P14).
 - Sviluppo su matrice sintetica 10⁶ × 100 double = 10⁸ elementi × 8 B = **800 MB** (1,6 GB con una seconda matrice per l'output normalizzato).
 
 ### Dati sintetici
@@ -204,7 +204,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Una divisione per colonna fuori dal ciclo, solo moltiplicazioni dentro.
   - **Processo**: la colonna costante è nei dati sintetici per scelta nostra e non sappiamo se i dati ESA ne conterranno; scelta comunque di gestire sempre i casi particolari (un sensore spento o bloccato è plausibile in telemetria).
   - Test usato: std esattamente 0 (con le due passate una colonna costante dà 0 esatto). scikit-learn usa una soglia di tolleranza; **[da fare]** valutare una soglia sui dati ESA.
-- **Output in una seconda matrice** (out-of-place): l'input resta intatto, così dalla stessa matrice si calcolano z-score e min-max e il controllo è più semplice. Costo: memoria doppia (1,6 GB sui sintetici). **[da fare]** con i dati ESA (~9 GB) due matrici non stanno nei ~15 GiB: valutare una versione in-place.
+- **Output in una seconda matrice** (out-of-place): l'input resta intatto, così dalla stessa matrice si calcolano z-score e min-max e il controllo è più semplice. Costo: memoria doppia (1,6 GB sui sintetici). Con i dati ESA (~9 GB) due matrici non stanno nei ~15 GiB → aggiunta la versione **in-place** (P14).
 - Codice: `src/normalize.cpp` (`zscore_seq`, `minmax_seq`, un unico ciclo comune `out = (x − offset) · scale`, per righe, puntatori `__restrict`), programma `build/normalize <matrice> [--csv FILE] [--save PREFISSO]` (vedi P3), validazione `scripts/validate_normalize.py`.
 - **Validazione** contro scikit-learn (10⁶ × 100): tutte le verifiche superate; colonna costante = 0 esatto; nessun NaN; z-score con media 0 e std 1 (|std − 1| ≤ 4·10⁻¹³); min-max con min 0 e max 1.
   - **Tolleranza dipendente dal condizionamento**: un errore relativo ε nell'offset (media o min) diventa un errore assoluto ≈ ε · |offset| / ampiezza nel risultato. Per la colonna 1 il fattore è |media|/std ≈ 10⁸, quindi differenze di 10⁻⁸–10⁻⁶ sono attese. Tolleranza per colonna: 10⁻¹² + 10⁻¹³ · fattore.
@@ -481,7 +481,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - **Amdahl**: con 16 thread gli stadi limitati dalla memoria (1, 2, 3c) pesano 0,36 s su 2,11 s = 17 % del tempo parallelo, contro l'8 % del sequenziale → diventano la parte che limita.
   - Power iteration: con D = 100 l'overhead delle barriere supera il lavoro (peggiora); con D = 500 (250 000 FMA per passo) un piccolo guadagno fino a 4 thread. In ogni caso pesa < 0,05 % → irrilevante per il totale (Amdahl), come previsto in D6.
   - 1 thread parallelo leggermente più lento del sequenziale (11,6 vs 10,9 s): overhead del runtime e copie private della riduzione.
-  - Il sequenziale "steady" (senza first touch) è **10,9 s**, contro i 14,1 s di D7 (che includeva il first touch di Z e il `dot` non vettorizzato) → requisito ≥ ~10 s ancora rispettato, ma di poco. **[deciso] si resta a 10⁶ × 500**: aumentare N darebbe solo margine sul requisito ("~10 s" è indicativo) e non aiuta l'integrazione dei dati ESA, che hanno un problema diverso: la dimensione. Stima ESA Mission1 (76 canali, 14 anni, 1 campione ogni 30 s): N ≈ 14 · 365,25 · 86 400 / 30 ≈ 1,47·10⁷ righe → 8,9 GB per matrice: X + Z = 18 GB non stanno nei ~15 GiB di WSL. Covarianza ESA: N·D·(D+1) ≈ 86 GFLOP → ~4 s sequenziale; gli stadi limitati dalla memoria (~9 GB per passata) pesano molto di più che sui sintetici. **[da fare]** per ESA: z-score in-place (o in float), o lavorare su un sottoinsieme di anni.
+  - Il sequenziale "steady" (senza first touch) è **10,9 s**, contro i 14,1 s di D7 (che includeva il first touch di Z e il `dot` non vettorizzato) → requisito ≥ ~10 s ancora rispettato, ma di poco. **[deciso] si resta a 10⁶ × 500**: aumentare N darebbe solo margine sul requisito ("~10 s" è indicativo) e non aiuta l'integrazione dei dati ESA, che hanno un problema diverso: la dimensione. Stima ESA Mission1 (76 canali, 14 anni, 1 campione ogni 30 s): N ≈ 14 · 365,25 · 86 400 / 30 ≈ 1,47·10⁷ righe → 8,9 GB per matrice: X + Z = 18 GB non stanno nei ~15 GiB di WSL. Covarianza ESA: N·D·(D+1) ≈ 86 GFLOP → ~4 s sequenziale; gli stadi limitati dalla memoria (~9 GB per passata) pesano molto di più che sui sintetici. Per ESA: scelto lo z-score in-place (P14).
 - **[da fare]** grafici (speedup per stadio vs thread, tempi impilati per stadio), misure finali a macchina scarica, weak scaling (extra), build senza SIMD (fatto: vedi P6), STREAM (fatto: P9) e roofline (fatto: P13).
 
 ### P6 – Con e senza vettorizzazione (SIMD) **[deciso]**
@@ -765,6 +765,47 @@ Origine: confronto con le linee guida del mid-term (sezione "Confronto con le sl
   - **Collegamento con Amdahl** (P5): gli stadi sul tetto della memoria smettono di accelerare prima della covarianza, quindi con più thread il loro peso cresce.
 - **Limiti**: tetti misurati con i kernel STREAM e FMA (non dalla scheda tecnica, che darebbe 83 GB/s e 586 GFLOP/s); misure non ancora a macchina scarica (da rifare con le misure finali, punto 10); a 16 thread i tetti sono instabili (P9, P10), per questo il pannello è a 8 thread.
 
+### P14 – Memoria con i dati ESA: z-score in-place e caricamento senza swap **[deciso]**
+- **Problema**: la tabella ESA è 9 GB (14 728 320 × 76). La pipeline normale tiene X (input) e Z (z-score) → 18 GB, più dei ~15 GiB di WSL.
+- **Alternative considerate**:
+  1. **z-score in-place** (Z sovrascrive X): una sola matrice, 9 GB. Stessi calcoli, stesso risultato. Costo: l'input originale si perde (min-max sullo stesso X non si può fare dopo; la pipeline PCA non lo usa).
+  2. z-score in `float`: 4,5 GB in più invece di 9, ma cambia la precisione (l'analisi float/double è un altro esperimento) → scartata.
+  3. sottoinsieme di anni: funziona (`prepare_esa.py --start/--end`) ma non usa tutti i dati → tenuto solo per la validazione.
+  - **[deciso] 1**, opzione `--inplace` di `pca`.
+- **Codice**:
+  - `zscore_inplace_seq/par(Matrix& X, stats)` in `src/normalize.cpp`: stesso ciclo (righe a `omp for`, colonne `omp simd`), un solo puntatore letto e scritto. È una **funzione separata** e non `zscore(X, s, X)`: la versione normale dichiara input e output `__restrict` (promessa al compilatore che **non si sovrappongono**, per poter vettorizzare); passare la stessa matrice due volte romperebbe la promessa → comportamento indefinito.
+  - **Ripetizioni**: ogni run sovrascrive X, quindi prima di ogni run (dalla seconda) X viene **ricaricato dal file** (`reload_matrix`, nello stesso blocco di memoria, **fuori dal cronometro**). Così ogni run parte dagli stessi dati, come richiede il protocollo (warm-up + 5 misure).
+  - Effetto collaterale utile: Z occupa le pagine di X, già scritte dal caricamento → **niente page fault di prima scrittura** dentro lo z-score (il problema "first touch" di P3 sparisce).
+  - CSV: `pipeline` = `seq_inplace` / `par_inplace`.
+- **Correttezza**:
+  - sintetico 10⁶ × 100: pipeline sequenziale in-place **identica bit per bit** a quella normale (autovettore, λ₁, proiezione); parallela: differenze ~10⁻¹⁴, come tra due run paralleli normali (la covarianza con `dynamic` somma in ordine diverso ogni volta);
+  - ThreadSanitizer + Archer (4 thread, `--par --inplace`): 0 avvisi;
+  - **validazione ESA** su un anno (2005, 1 051 200 × 76, `data/esa_2005.bin`, con `prepare_esa.py --start 2005-01-01 --end 2006-01-01`): `validate_pca.py` sui risultati paralleli in-place → **tutti i controlli OK** (autovettore vs NumPy 6,8·10⁻¹³, vs scikit-learn 8,6·10⁻¹³; λ₁ errore relativo 2,7·10⁻¹³; proiezione 1,4·10⁻¹¹). `results/validate_pca_esa2005.log`. (La riga "hidden orbital signal" dello script vale solo per i dati sintetici.) Sulla tabella intera NumPy non starebbe in memoria: per questo la validazione è su un anno.
+- **Problema trovato: lo swap** (processo):
+  - Prima misura: statistiche sequenziali 1,2–5,7 s (dev. std 2 s), **tempo reale 4,4 s contro 2,0 s di CPU** → il thread aspettava qualcosa. Contatori del kernel (`/proc/vmstat`, `pswpin`/`pswpout`): oltre un milione di pagine finite nello swap (WSL ha 4 GB di swap).
+  - Causa: rileggendo il file da 9 GB, Linux ne tiene una copia nella **page cache**; con X (9 GB) già in memoria, per fare spazio sposta su disco pagine **di X**. Il primo stadio dopo il caricamento (le statistiche) le riprende dal disco.
+  - Soluzione: `read_values` in `src/matrix.cpp` legge a blocchi di 256 MB e dopo ogni blocco chiama `posix_fadvise(..., POSIX_FADV_DONTNEED)` ("queste pagine del file non mi servono più") → la page cache non cresce. Vale per tutti i caricamenti (innocuo per i file piccoli).
+  - Dopo: **1044 pagine rilette dallo swap, 0 scritte** (prima > 1,2 milioni); tempo reale = tempo CPU; statistiche 1,07–1,75 s; esecuzione intera 95 s invece di 140.
+  - Lezione per la relazione: quando i dati sono vicini alla RAM disponibile, il **sistema operativo** diventa una fonte di rumore; confrontare tempo reale e tempo CPU (P11) è ciò che l'ha fatto vedere.
+- **Risultati ESA completi** (8 thread, mediane; `results/pipeline_esa.csv`, `results/pipeline_esa.log`):
+
+  | stadio | seq | 8 thread | speedup | quota del tempo parallelo |
+  |---|---|---|---|---|
+  | statistiche | 1,52 | 0,407 | 3,7× | 26 % |
+  | z-score (in-place) | 0,72 | 0,321 | 2,2× | 21 % |
+  | covarianza | 3,40 | 0,644 | 5,3× | 42 % |
+  | power iteration | 0,00009 | 0,00033 | 0,27× | 0 % |
+  | proiezione | 0,67 | 0,167 | 4,0× | 11 % |
+  | **totale** | **6,19** | **1,55** | **4,0×** | |
+
+  - seq vs par: autovettore 1,2·10⁻¹¹, λ₁ 9,2·10⁻¹¹, proiezione 2,2·10⁻⁹ (più grandi che sui sintetici, ~10⁻¹⁴). **[ipotesi]** canali quasi costanti (std fino a 1,6·10⁻⁸, D8): dividendo per una std minuscola lo z-score produce valori enormi in pochi istanti, e le piccole differenze di arrotondamento della covarianza (ordine delle somme) vengono amplificate. Risultati comunque validati sul 2005.
+  - λ₁ = 21,68 su 76 canali → la prima componente spiega ~28 % della varianza (45 % sul solo 2005). **104 iterazioni** contro 15 dei sintetici → λ₂/λ₁ più vicino a 1 sull'intero periodo (2005: 0,29, 24 iterazioni). **[da fare]** misurare λ₂/λ₁ dell'intera tabella.
+- **Interpretazione** (confronto con 10⁶ × 500 sintetico):
+  - Con **D = 76 la covarianza pesa meno**: intensità aritmetica (D+1)/8 ≈ 9,6 FLOP/byte (63 con D = 500), ancora a destra della cresta (4,7 con 8 thread) ma più vicina. Gli stadi limitati dalla memoria salgono al **58 % del tempo parallelo** (17 % sui sintetici) → speedup totale 4,0× invece di 5,2×: **Amdahl** con dati veri.
+  - z-score in-place: 9 GB letti + 9 GB scritti in 0,32 s = **56 GB/s**, sul tetto della memoria (P9). Statistiche: 2 letture × 9 GB in 0,41 s = 44 GB/s.
+  - Il **sequenziale ESA è 6,2 s**, sotto i ~10 s richiesti: il riferimento per i tempi resta la tabella sintetica 10⁶ × 500 (D7); ESA è il caso reale, da mostrare accanto.
+- **[da decidere]** soglia sulla std per i canali quasi costanti (D4, D8): scikit-learn usa una piccola tolleranza; sui dati 2005 i risultati coincidono comunque con scikit-learn.
+
 ## Experimental setup
 
 ### Hardware
@@ -795,7 +836,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
   - 2·10⁵ × 500 (800 MB): validazione con Python delle versioni a D = 500 (NumPy su 4 GB userebbe troppa memoria);
   - 20 000 × 100 (16 MB): ThreadSanitizer.
 - **Formato** binario unico (int64 N, int64 D, poi N·D double row-major), scritto in un solo punto per lingua (`scripts/matrix_io.py`, `src/matrix.cpp`); controllo della dimensione del file in lettura; controllo C++ ↔ NumPy su elementi scelti (`check_load`).
-- **ESA**: ricampionamento fatto (`scripts/prepare_esa.py`, D8): 14 728 320 × 76, 8,95 GB. **[da fare]** gestione della memoria (~9 GB per matrice).
+- **ESA**: ricampionamento fatto (`scripts/prepare_esa.py`, D8): 14 728 320 × 76, 8,95 GB. Memoria: P14 (in-place, una sola matrice da 9 GB).
 
 #### Fase 2 – Build
 | build | comando | uso |
@@ -848,6 +889,7 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | banda di memoria | kernel STREAM, thread 1–16 | `bandwidth` | fatto (P9) |
 | picco di calcolo | FMA AVX2 / scalare, thread 1–16, frequenza | `peak_flops` | fatto (P10) |
 | roofline | AI per stadio, tetti misurati, 1 e 8 thread | `scripts/plot_roofline.py` (dai CSV) | fatto (P13) |
+| dati ESA reali, in-place | 14,7·10⁶ × 76, seq e 8 thread | `pca --inplace` | fatto (P14) |
 | weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
 | cache (extra) | miss L1 / LL simulati, 3 layout | Valgrind Cachegrind, `layout` | fatto (P12) |
 - Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.

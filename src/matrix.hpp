@@ -58,6 +58,10 @@ MatrixT<float> to_float(const Matrix& X);
 // Load a matrix file; throws std::runtime_error with a clear message on any problem.
 Matrix load_matrix(const std::string& path);
 
+// Read the values of a matrix file again into an existing matrix of the same shape (no new
+// allocation). Used by the in-place pipeline to restore the input before every timed run.
+void reload_matrix(const std::string& path, Matrix& m);
+
 // Save rows x cols doubles (row-major) in the same format; used to hand results to the
 // Python validation scripts.
 void save_matrix(const std::string& path, const double* data, std::size_t rows, std::size_t cols);

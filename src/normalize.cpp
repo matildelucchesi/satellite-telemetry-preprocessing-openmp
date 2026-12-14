@@ -49,6 +49,37 @@ void affine_columns(const Matrix& X, const std::vector<double>& offset_v,
     }
 }
 
+// In-place variant: one pointer, read and written. A separate function instead of calling
+// affine_columns(X, ..., X): there the input and output pointers are __restrict (promise: they
+// never overlap), and passing the same matrix twice would break that promise (undefined behavior).
+template <bool Parallel>
+void affine_columns_inplace(Matrix& X, const std::vector<double>& offset_v, const std::vector<double>& scale_v) {
+    const std::size_t N = X.rows;
+    const std::size_t D = X.cols;
+    double* __restrict x = X.data.get();
+    const double* __restrict offset = offset_v.data();
+    const double* __restrict scale = scale_v.data();
+
+    const auto do_row = [=](std::size_t i) {
+        double* __restrict row = x + i * D;
+        OMP_SIMD
+        for (std::size_t j = 0; j < D; ++j) {
+            row[j] = (row[j] - offset[j]) * scale[j];
+        }
+    };
+
+    if constexpr (Parallel) {
+        #pragma omp parallel for schedule(runtime)
+        for (std::size_t i = 0; i < N; ++i) {
+            do_row(i);
+        }
+    } else {
+        for (std::size_t i = 0; i < N; ++i) {
+            do_row(i);
+        }
+    }
+}
+
 // Inverse scale of each column: 1 / width, or 0 for a constant column (width == 0),
 // so that constant columns become exactly 0 without a test inside the loop.
 std::vector<double> inverse_or_zero(const std::vector<double>& width) {
@@ -82,3 +113,11 @@ void zscore_seq(const Matrix& X, const ColumnStats& s, Matrix& out) { zscore_imp
 void minmax_seq(const Matrix& X, const ColumnStats& s, Matrix& out) { minmax_impl<false>(X, s, out); }
 void zscore_par(const Matrix& X, const ColumnStats& s, Matrix& out) { zscore_impl<true>(X, s, out); }
 void minmax_par(const Matrix& X, const ColumnStats& s, Matrix& out) { minmax_impl<true>(X, s, out); }
+void zscore_inplace_seq(Matrix& X, const ColumnStats& s) {
+    check_sizes(X, s, X);
+    affine_columns_inplace<false>(X, s.mean, inverse_or_zero(s.std));
+}
+void zscore_inplace_par(Matrix& X, const ColumnStats& s) {
+    check_sizes(X, s, X);
+    affine_columns_inplace<true>(X, s.mean, inverse_or_zero(s.std));
+}

@@ -20,3 +20,9 @@ void minmax_seq(const Matrix& X, const ColumnStats& s, Matrix& out);
 // partial results are combined: the output is bit-for-bit identical to the sequential one.
 void zscore_par(const Matrix& X, const ColumnStats& s, Matrix& out);
 void minmax_par(const Matrix& X, const ColumnStats& s, Matrix& out);
+
+// In-place z-score: X itself becomes Z (each element is read, then overwritten). Used when an
+// input and an output matrix do not both fit in memory (ESA data: 9 GB each, ~15 GiB of RAM).
+// Same operations as the out-of-place versions, so the result is bit-for-bit the same.
+void zscore_inplace_seq(Matrix& X, const ColumnStats& s);
+void zscore_inplace_par(Matrix& X, const ColumnStats& s);
