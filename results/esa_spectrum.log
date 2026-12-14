@@ -1,0 +1,15 @@
+N = 14728320, D = 76
+smallest standard deviations:
+  column  10  std 2.468e-07  mean 0.0000
+  column   9  std 1.493e-06  mean 0.0000
+  column   3  std 3.322e-05  mean 0.0000
+  column   4  std 3.758e-05  mean 0.0000
+  column   8  std 3.777e-05  mean 0.0000
+  column   7  std 3.821e-05  mean 0.0000
+  column   6  std 4.192e-05  mean 0.0000
+  column   5  std 4.196e-05  mean 0.0000
+  column   0  std 4.429e-03  mean 0.1380
+  column  68  std 5.964e-03  mean 0.2118
+constant columns (scikit-learn rule): []
+largest eigenvalues: [21.6818 16.7485  6.5197  5.0424  3.9966]
+lambda2 / lambda1 = 0.7725  -> about 107 iterations to reach 1e-12; trace 76.000

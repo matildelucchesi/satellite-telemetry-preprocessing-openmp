@@ -1,10 +1,10 @@
-OK   eigenvector has length 1                       |norm - 1| 1.1e-16
-OK   eigenvector vs numpy.linalg.eigh               max abs difference 6.8e-13
+OK   eigenvector has length 1                       |norm - 1| 0.0e+00
+OK   eigenvector vs numpy.linalg.eigh               max abs difference 6.2e-13
 OK   eigenvalue vs numpy.linalg.eigh                lambda1 34.5763333968, relative error 2.7e-13
      lambda2 / lambda1 = 0.2855  (convergence speed: smaller is faster)
-OK   eigenvector vs sklearn PCA.components_         max abs difference 8.6e-13
+OK   eigenvector vs sklearn PCA.components_         max abs difference 8.4e-13
 OK   eigenvalue vs sklearn PCA.explained_variance_  relative error 4.7e-12
-OK   projection vs Z @ v (NumPy)                    max abs difference 1.2e-11
+OK   projection vs Z @ v (NumPy)                    max abs difference 1.1e-11
 OK   projection vs sklearn PCA.transform            max abs difference 1.4e-11
      correlation projection vs hidden orbital signal: +0.0001
      share of total variance explained: 45.5%

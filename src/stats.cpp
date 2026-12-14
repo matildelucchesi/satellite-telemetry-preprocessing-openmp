@@ -2,8 +2,21 @@
 #include "simd.hpp"
 
 #include <cmath>
+#include <vector>
 
 namespace {
+
+// One step of Kahan (compensated) summation: sum += value, where comp carries the part of the
+// previous additions lost to rounding. Written out plainly: without -ffast-math the compiler
+// may not simplify (t - sum) - y to 0, and "omp simd" vectorizes across columns, so the order
+// of the operations of each column is kept.
+template <typename Acc>
+inline void kahan_add(Acc& sum, Acc& comp, Acc value) {
+    const Acc y = value - comp;
+    const Acc t = sum + y;
+    comp = (t - sum) - y;
+    sum = t;
+}
 
 // Copy the accumulators (type Acc) into the double results.
 template <typename Acc>
@@ -16,6 +29,15 @@ std::vector<double> to_double(const std::vector<Acc>& v) {
 // mean, used to correct both the mean and the variance (Chan, Golub, LeVeque, 1983):
 //     mean_corrected = mean + c / N
 //     var            = (sum of (x - mean)^2  -  c^2 / N) / N
+//
+// In the corrected version the two sums of pass 2 use compensated (Kahan) summation. Reason,
+// found on the ESA data: after zero-order-hold resampling a column holds long runs of identical
+// values (column 60 of 2005: 122 changes in 1 051 200 rows), so the rounding errors of a plain
+// running sum all go the same way instead of cancelling, and the correction c / N itself had a
+// relative error of 1.6e-11 (the plain mean of pass 1 was exact). Kahan summation keeps the
+// rounding error of each addition in a second variable and adds it back at the next step:
+// mean and std then match the correctly rounded values. Cost: 3 more additions per sum, in a
+// loop limited by memory bandwidth (see notes, stage 1).
 template <typename T, typename Acc, bool Corrected>
 ColumnStats two_pass_impl(const MatrixT<T>& X) {
     const std::size_t N = X.rows;
@@ -52,13 +74,18 @@ ColumnStats two_pass_impl(const MatrixT<T>& X) {
     Acc* __restrict mean = sum.data();
     Acc* __restrict q = sq.data();
     Acc* __restrict c = corr.data();
+    std::vector<Acc> comp_q(D, Acc(0)), comp_c(D, Acc(0));   // Kahan: lost low-order parts
+    Acc* __restrict kq = comp_q.data();
+    Acc* __restrict kc = comp_c.data();
     for (std::size_t i = 0; i < N; ++i) {
         const T* __restrict row = x + i * D;
         for (std::size_t j = 0; j < D; ++j) {
             const Acc d = Acc(row[j]) - mean[j];
-            q[j] += d * d;
             if constexpr (Corrected) {   // decided at compile time: no test in the loop
-                c[j] += d;
+                kahan_add(q[j], kq[j], d * d);
+                kahan_add(c[j], kc[j], d);
+            } else {
+                q[j] += d * d;
             }
         }
     }
@@ -168,16 +195,24 @@ ColumnStats stats_two_pass_corrected_par(const Matrix& X) {
             s[j] *= inv_n;   // now sum holds the means
         }
 
-        // pass 2: squared distances and distances from the mean
+        // pass 2: squared distances and distances from the mean, with Kahan summation (see
+        // two_pass_impl). The reduction gives each thread private q and c; the compensations
+        // are private too (one pair of arrays per thread, padded by 8 doubles = 64 B on both
+        // sides so that two threads never write the same cache line: no false sharing). The
+        // compensation left at the end of each thread is dropped: it is one rounding error of
+        // that thread's partial sum, not N of them.
         const double* mean = s;
+        std::vector<double> comp(2 * D + 24, 0.0);
+        double* __restrict kq = comp.data() + 8;
+        double* __restrict kc = comp.data() + D + 16;
         #pragma omp for schedule(runtime) reduction(+ : q[:D], c[:D])
         for (std::size_t i = 0; i < N; ++i) {
             const double* __restrict row = x + i * D;
             OMP_SIMD
             for (std::size_t j = 0; j < D; ++j) {
                 const double d = row[j] - mean[j];
-                q[j] += d * d;
-                c[j] += d;
+                kahan_add(q[j], kq[j], d * d);
+                kahan_add(c[j], kc[j], d);
             }
         }
     }

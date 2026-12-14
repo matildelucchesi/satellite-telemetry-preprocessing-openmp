@@ -14,6 +14,12 @@ The reference is not exact either: on a row-major matrix, numpy's mean(axis=0) (
 StandardScaler) adds the rows one after the other, with relative error ~1e-14 on N = 1e6
 (measured 8.5e-15 on column 1, while the corrected two-pass C++ mean has 4e-17). REL_TOL
 leaves room for the error of the reference, not only of the C++ result.
+
+A second source: a relative error r in the scale (std or range) changes every value by r * |z|.
+On the ESA data the derivative channels have a tiny std (3e-8) and |z| up to ~400; there
+scikit-learn's std has a relative error of 8.9e-12 (checked against the exact value computed
+with fractions), while the C++ std (Kahan-compensated two-pass) is exact, so the difference
+reaches 3.5e-9 without any bug. The tolerance therefore also has a term SCALE_REL_TOL * |z|.
 """
 
 import sys
@@ -25,6 +31,7 @@ from matrix_io import read_matrix
 
 ABS_TOL = 1e-12
 REL_TOL = 1e-12
+SCALE_REL_TOL = 1e-10   # relative error allowed on the scale (std or range), times |value|
 
 
 def report(name, ok, detail=""):
@@ -34,12 +41,15 @@ def report(name, ok, detail=""):
 
 def check_against(name, got, ref, tol):
     """Per-column max difference compared with the per-column tolerance."""
-    diff = np.abs(got - ref).max(axis=0)
-    worst = int(np.argmax(diff / tol))
-    ok = bool((diff <= tol).all())
+    # tol is per column (1-D) or per element (2-D, when it depends on the value itself)
+    err = np.abs(got - ref)
+    ratio = (err / tol).max(axis=0) if np.ndim(tol) == 2 else err.max(axis=0) / tol
+    diff = err.max(axis=0)
+    worst = int(np.argmax(ratio))
+    ok = bool((ratio <= 1).all())
     return report(f"{name} vs scikit-learn", ok,
                   f"max diff {diff.max():.1e} (col {int(diff.argmax())}); "
-                  f"worst diff/tolerance {diff[worst] / tol[worst]:.1e} (col {worst})")
+                  f"worst diff/tolerance {ratio[worst]:.1e} (col {worst})")
 
 
 def main():
@@ -53,15 +63,19 @@ def main():
 
     mean, std = X.mean(axis=0), X.std(axis=0)
     lo, hi = X.min(axis=0), X.max(axis=0)
-    const = std == 0
+    # ground truth for "constant": max == min is exact (no rounding in min and max), while the
+    # computed std of a constant column can be a tiny positive rounding residue
+    const = hi == lo
     safe_std = np.where(const, 1.0, std)
     safe_range = np.where(hi > lo, hi - lo, 1.0)
     tol_z = ABS_TOL + REL_TOL * np.abs(mean) / safe_std
     tol_m = ABS_TOL + REL_TOL * np.maximum(np.abs(lo), np.abs(hi)) / safe_range
 
     ok = True
-    ok &= check_against("z-score", Z, StandardScaler().fit_transform(X), tol_z)
-    ok &= check_against("min-max", M, MinMaxScaler().fit_transform(X), tol_m)
+    Zref = StandardScaler().fit_transform(X)
+    Mref = MinMaxScaler().fit_transform(X)
+    ok &= check_against("z-score", Z, Zref, tol_z + SCALE_REL_TOL * np.abs(Zref))
+    ok &= check_against("min-max", M, Mref, tol_m + SCALE_REL_TOL * np.abs(Mref))
     ok &= report("no NaN or infinity in the outputs", bool(np.isfinite(Z).all() and np.isfinite(M).all()))
 
     # properties of the results

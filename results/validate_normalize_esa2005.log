@@ -1,0 +1,8 @@
+OK   z-score vs scikit-learn                        max diff 3.5e-09 (col 10); worst diff/tolerance 1.2e-01 (col 2)
+OK   min-max vs scikit-learn                        max diff 2.5e-14 (col 65); worst diff/tolerance 1.4e-04 (col 70)
+OK   no NaN or infinity in the outputs              
+OK   z-score: mean 0 on every column                max |mean| 6.2e-12 (col 59)
+OK   z-score: std 1 on non-constant columns         max |std - 1| 1.7e-11
+OK   min-max: min 0 and max 1 on non-constant columns 
+OK   constant columns []: output exactly 0          
+all checks passed

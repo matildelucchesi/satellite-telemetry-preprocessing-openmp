@@ -1,20 +1,20 @@
 N=14728320 D=76 threads=8  (z-score in place, X reloaded before each run)
 sequential   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
-  statistics    1.523229 s  std 0.286745  cpu    1.5227 s   24.6 %
-  zscore        0.720661 s  std 0.077942  cpu    0.7207 s   11.6 %
-  covariance    3.400616 s  std 0.345343  cpu    3.3935 s   54.9 %
-  power         0.000089 s  std 0.000018  cpu    0.0001 s    0.0 %
-  projection    0.671962 s  std 0.398174  cpu    0.6719 s   10.9 %
-  total         6.192164 s  std 0.732762  cpu    6.1811 s
-  lambda1 = 21.681829358699   104 iterations   last change 9.1e-13
+  statistics    1.303645 s  std 0.071251  cpu    1.3035 s   20.2 %
+  zscore        0.691152 s  std 0.049983  cpu    0.6911 s   10.7 %
+  covariance    3.864163 s  std 0.045081  cpu    3.8618 s   59.8 %
+  power         0.000090 s  std 0.000003  cpu    0.0001 s    0.0 %
+  projection    0.543773 s  std 0.073152  cpu    0.5430 s    8.4 %
+  total         6.466104 s  std 0.134038  cpu    6.4491 s
+  lambda1 = 21.681829358786   104 iterations   last change 9.1e-13
 parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
-  statistics    0.407131 s  std 0.017164  cpu    3.1945 s   26.2 %   x3.74
-  zscore        0.320832 s  std 0.011931  cpu    2.5510 s   20.7 %   x2.25
-  covariance    0.644422 s  std 0.053093  cpu    5.1523 s   41.5 %   x5.28
-  power         0.000330 s  std 0.000052  cpu    0.0003 s    0.0 %   x0.27
-  projection    0.167054 s  std 0.004238  cpu    1.2996 s   10.8 %   x4.02
-  total         1.551326 s  std 0.067279  cpu   12.2614 s           x3.99
-  lambda1 = 21.681829358792   104 iterations   last change 9.1e-13
-seq vs par: max |v| diff 1.2e-11   |lambda| diff 9.2e-11   max |projection| diff 2.2e-09
-wall 95.25 s, peak RSS 8979812 kB
-pages swapped in: 1044, out: 0
+  statistics    0.413944 s  std 0.090821  cpu    3.2766 s   24.5 %   x3.15
+  zscore        0.324490 s  std 0.009301  cpu    2.5808 s   19.2 %   x2.13
+  covariance    0.771998 s  std 0.044218  cpu    6.1653 s   45.6 %   x5.01
+  power         0.000379 s  std 0.000475  cpu    0.0004 s    0.0 %   x0.24
+  projection    0.170583 s  std 0.011860  cpu    1.3228 s   10.1 %   x3.19
+  total         1.692833 s  std 0.127132  cpu   13.3882 s           x3.82
+  lambda1 = 21.681829358802   104 iterations   last change 9.1e-13
+seq vs par: max |v| diff 4.6e-12   |lambda| diff 1.6e-11   max |projection| diff 5.3e-10
+wall 91.24 s, peak RSS 8979664 kB
+pages swapped in: 35476, out: 0

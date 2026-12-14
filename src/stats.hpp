@@ -26,7 +26,8 @@ ColumnStats stats_two_pass_seq(const MatrixT<T>& X);
 // Corrected two-pass (method used by the pipeline): pass 2 also sums c = sum of (x - mean),
 // the leftover rounding error of the mean, and corrects mean and variance with it:
 //   mean += c / N;   var = (sum of (x - mean)^2 - c^2 / N) / N
-// Cost: one extra addition per element.
+// The two sums of pass 2 use Kahan (compensated) summation: on resampled data with long runs of
+// identical values the plain sums lost ~1e-11 (see stats.cpp). Cost: a few additions per element.
 template <typename T, typename Acc = T>
 ColumnStats stats_two_pass_corrected_seq(const MatrixT<T>& X);
 

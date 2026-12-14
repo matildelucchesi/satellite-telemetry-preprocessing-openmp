@@ -90,7 +90,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Processo: alla prima prova un canale (channel_74) differiva **solo nella prima riga**: lì pandas lascia NaN e `bfill` copia il valore ricampionato successivo, mentre lo script (come ESA-ADB) usa il primo campione originale. Abbiamo tenuto la regola di ESA-ADB e reso il controllo esplicito su quel caso.
 - **Tempo**: ~3,5 minuti (fuori dai tempi misurati, come richiesto).
 - **Prime osservazioni sui dati** (campione di 1 riga ogni 97):
-  - nessuna colonna esattamente costante, ma deviazioni standard da **1,6·10⁻⁸** a 0,35: alcuni canali sono **quasi costanti** (es. pochi valori distinti, 2–17). Lo z-score di questi canali divide per un numero minuscolo → valori enormi dove il canale cambia. Collegato al **[da fare]** di D4 (soglia sulla std, come scikit-learn): da decidere quando si lancia la pipeline sui dati ESA.
+  - nessuna colonna esattamente costante, ma deviazioni standard da **1,6·10⁻⁸** a 0,35: alcuni canali sono **quasi costanti** (es. pochi valori distinti, 2–17). Lo z-score di questi canali divide per un numero minuscolo → valori enormi dove il canale cambia. Analisi e decisione in P15: sono i canali 4–11 (differenze dei contatori), **non** costanti; lo z-score li tratta normalmente.
   - molti canali hanno pochi valori distinti (sensori quantizzati o di stato): normale per la telemetria.
 - Il pickle (formato dei file ESA) può eseguire codice quando si apre: lo script lo usa come ESA-ADB, ma solo sull'archivio ufficiale con MD5 controllato (scritto anche nel commento dello script).
 
@@ -171,13 +171,13 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Implementazione: `stats_two_pass_seq<T, Acc>` e `stats_welford_seq<T, Acc>` sono template su tipo dei dati `T` e tipo degli accumulatori `Acc`; istanziati per (double, double), (float, float), (float, double). La matrice `float` è una copia arrotondata dei dati double (`to_float`), creata fuori dalla misura.
   - Welford riga per riga: tutte le colonne hanno visto lo stesso numero di valori → **una divisione per riga** (`1/(i+1)`) e poi solo moltiplicazioni, invece di una divisione per elemento.
   - Riferimento "esatto": due passate in `numpy.longdouble` (80 bit, ~19 cifre) sui dati double.
-  - Risultati (10⁶ × 100, errori relativi rispetto al riferimento):
+  - Risultati (10⁶ × 100, errori relativi rispetto al riferimento). Le due righe "corrette" sono state **rimisurate dopo l'aggiunta di Kahan** (P15, 2026-12-14); prima erano: double/double col. 1 std 3,8e-14, altre std 3,4e-14; float/float col. 1 media 1,7e-5, altre media 1,0e-4, altre std 6,1e+1. Le altre righe non cambiano (codice non toccato).
 
     | variante (dati / accumulatori) | col. 1 media | col. 1 std | col. 1 std (valore) | altre col. media (max) | altre col. std (max) | tempo (1 run) |
     |---|---|---|---|---|---|---|
     | due passate double/double | 8,6e-15 | 4,1e-13 | 1,000439 | 8,4e-14 | 3,4e-14 | 0,11 s |
-    | **due passate corrette double/double** | **4,0e-17** | **3,8e-14** | 1,000439 | **1,2e-16** | 3,4e-14 | 0,09 s |
-    | due passate corrette float/float | 1,7e-5 | 1,0 | 0,000000 | 1,0e-4 | 6,1e+1 | 0,04 s |
+    | **due passate corrette double/double** (con Kahan, P15) | **4,0e-17** | **5,5e-17** | 1,000439 | **1,2e-16** | **1,2e-16** | 0,09 s |
+    | due passate corrette float/float (con Kahan, P15) | 2,7e-12 | 1,0 | 0,000000 | 5,2e-8 | 4,0e-3 | 0,04 s |
     | due passate corrette float/double | 2,6e-12 | 0,94 | 0,0645 | 6,8e-11 | 1,5e-6 | 0,06 s |
     | Welford double/double | 1,9e-14 | 3,0e-11 | 1,000439 | 6,3e-14 | 2,0e-12 | 0,13 s |
     | due passate float/float | 5,2e-3 | 5,1e+5 | 512 197 | 1,2e-2 | 4,3e+2 | 0,07 s |
@@ -203,7 +203,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - Implementazione **senza test nel ciclo**: prima del ciclo si calcola per ogni colonna `inv_std = 1/std` (o `1/(max−min)`), messo a **0** se std = 0 → `(x − media) · 0 = 0`. Il ciclo resta uguale per tutte le colonne (più semplice da vettorizzare).
   - Una divisione per colonna fuori dal ciclo, solo moltiplicazioni dentro.
   - **Processo**: la colonna costante è nei dati sintetici per scelta nostra e non sappiamo se i dati ESA ne conterranno; scelta comunque di gestire sempre i casi particolari (un sensore spento o bloccato è plausibile in telemetria).
-  - Test usato: std esattamente 0 (con le due passate una colonna costante dà 0 esatto). scikit-learn usa una soglia di tolleranza; **[da fare]** valutare una soglia sui dati ESA.
+  - Test iniziale: std esattamente 0. **Sostituito** (P15) con la regola di scikit-learn (varianza sotto il limite dell'errore di arrotondamento delle due passate) → vedi P15 per motivi e prove.
 - **Output in una seconda matrice** (out-of-place): l'input resta intatto, così dalla stessa matrice si calcolano z-score e min-max e il controllo è più semplice. Costo: memoria doppia (1,6 GB sui sintetici). Con i dati ESA (~9 GB) due matrici non stanno nei ~15 GiB → aggiunta la versione **in-place** (P14).
 - Codice: `src/normalize.cpp` (`zscore_seq`, `minmax_seq`, un unico ciclo comune `out = (x − offset) · scale`, per righe, puntatori `__restrict`), programma `build/normalize <matrice> [--csv FILE] [--save PREFISSO]` (vedi P3), validazione `scripts/validate_normalize.py`.
 - **Validazione** contro scikit-learn (10⁶ × 100): tutte le verifiche superate; colonna costante = 0 esatto; nessun NaN; z-score con media 0 e std 1 (|std − 1| ≤ 4·10⁻¹³); min-max con min 0 e max 1.
@@ -236,7 +236,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
   - **Criterio di arresto**: ‖v_k − v_(k−1)‖ ≤ 10⁻¹², massimo 1000 iterazioni. C è semidefinita positiva (autovalori ≥ 0) → v non cambia segno a ogni passo e il criterio è valido.
   - **Segno**: un autovettore è definito a meno del segno (v e −v); si fissa rendendo positiva la componente di modulo massimo → risultato uguale in ogni esecuzione e versione (servirà per confrontare sequenziale e parallelo).
   - Autovalore: quoziente di Rayleigh vᵀCv.
-  - Velocità di convergenza: rapporto λ₂/λ₁. Dati sintetici 10⁶ × 100: λ₂/λ₁ = 0,12 → **15 iterazioni**; tabellina 5 × 16: 0,67 → 69 iterazioni. **[da fare]** misurarlo sui dati ESA (se λ₂ ≈ λ₁ la convergenza è lenta).
+  - Velocità di convergenza: rapporto λ₂/λ₁. Dati sintetici 10⁶ × 100: λ₂/λ₁ = 0,12 → **15 iterazioni**; tabellina 5 × 16: 0,67 → 69 iterazioni. Dati ESA completi: **λ₂/λ₁ = 0,77** → 104 iterazioni (P15).
 - **Proiezione** (`project_seq`): p[i] = z_i · v, un numero per istante = "quantità" del modo dominante in quell'istante. Scansione per righe, prodotto scalare di D elementi contigui.
 - **Validazione** (`scripts/validate_pca.py`), 10⁶ × 100: autovettore vs `numpy.linalg.eigh` e vs `sklearn PCA.components_` differenza max 1,7·10⁻¹⁴; λ₁ = 8,2423090552 (errore relativo 3,9·10⁻¹⁵; `explained_variance_` di scikit-learn divide per N − 1, riscalato di (N − 1)/N); proiezione vs `Z @ v` 1,0·10⁻¹⁰ e vs `PCA.transform` 2,0·10⁻¹². Confronto a meno del segno (i riferimenti sono girati per accordarsi al C++).
   - Significato sui dati sintetici: la proiezione ha **correlazione 0,988 con il segnale orbitale nascosto** → la PCA ritrova il ciclo luce/ombra. La prima componente spiega l'8,3 % della varianza totale (1 gruppo di 10 colonne su 99 non costanti).
@@ -799,12 +799,83 @@ Origine: confronto con le linee guida del mid-term (sezione "Confronto con le sl
   | **totale** | **6,19** | **1,55** | **4,0×** | |
 
   - seq vs par: autovettore 1,2·10⁻¹¹, λ₁ 9,2·10⁻¹¹, proiezione 2,2·10⁻⁹ (più grandi che sui sintetici, ~10⁻¹⁴). **[ipotesi]** canali quasi costanti (std fino a 1,6·10⁻⁸, D8): dividendo per una std minuscola lo z-score produce valori enormi in pochi istanti, e le piccole differenze di arrotondamento della covarianza (ordine delle somme) vengono amplificate. Risultati comunque validati sul 2005.
-  - λ₁ = 21,68 su 76 canali → la prima componente spiega ~28 % della varianza (45 % sul solo 2005). **104 iterazioni** contro 15 dei sintetici → λ₂/λ₁ più vicino a 1 sull'intero periodo (2005: 0,29, 24 iterazioni). **[da fare]** misurare λ₂/λ₁ dell'intera tabella.
+  - λ₁ = 21,68 su 76 canali → la prima componente spiega ~28 % della varianza (45 % sul solo 2005). **104 iterazioni** contro 15 dei sintetici → λ₂/λ₁ più vicino a 1 sull'intero periodo (2005: 0,29, 24 iterazioni). Misurato: λ₂/λ₁ = 0,77 (P15).
 - **Interpretazione** (confronto con 10⁶ × 500 sintetico):
   - Con **D = 76 la covarianza pesa meno**: intensità aritmetica (D+1)/8 ≈ 9,6 FLOP/byte (63 con D = 500), ancora a destra della cresta (4,7 con 8 thread) ma più vicina. Gli stadi limitati dalla memoria salgono al **58 % del tempo parallelo** (17 % sui sintetici) → speedup totale 4,0× invece di 5,2×: **Amdahl** con dati veri.
   - z-score in-place: 9 GB letti + 9 GB scritti in 0,32 s = **56 GB/s**, sul tetto della memoria (P9). Statistiche: 2 letture × 9 GB in 0,41 s = 44 GB/s.
   - Il **sequenziale ESA è 6,2 s**, sotto i ~10 s richiesti: il riferimento per i tempi resta la tabella sintetica 10⁶ × 500 (D7); ESA è il caso reale, da mostrare accanto.
-- **[da decidere]** soglia sulla std per i canali quasi costanti (D4, D8): scikit-learn usa una piccola tolleranza; sui dati 2005 i risultati coincidono comunque con scikit-learn.
+- Soglia sulla std per i canali quasi costanti: **decisa in P15** (regola di scikit-learn).
+
+### P15 – Dati ESA: colonne costanti, somma compensata (Kahan) e convergenza **[deciso]**
+Punto aperto da D4, D8 e P14. Tre decisioni, ognuna con le prove che l'hanno motivata.
+
+#### 1. Quando una colonna è "costante" per lo z-score
+- **Cosa c'era**: inverso della std = 0 se std == 0 (D4).
+- **Cosa abbiamo misurato sui dati ESA** (tabella intera, statistiche calcolate in NumPy a blocchi): le std più piccole sono dei **canali 4–11**, cioè le differenze dei contatori (D8): 2,5·10⁻⁷ … 4·10⁻⁵. Sono quasi sempre 0 con qualche incremento: **non** sono costanti, e un incremento raro **deve** dare uno z grande (è proprio un evento raro). Con la regola di scikit-learn nessuna colonna ESA risulta costante.
+- **Il rischio del test `std == 0`**: per una colonna costante con un valore non rappresentabile esattamente (es. 0,1), la media calcolata ha un errore di ~10⁻¹⁶ e la varianza può risultare un **residuo positivo minuscolo** invece di 0 → z = d / std ≈ ±10⁸ invece di 0.
+  - Simulazione Python con 4 somme parziali lungo la colonna (come fa `omp simd reduction` nella variante `colmajor`, P7): **15 colonne costanti su 300** con std > 0 e z ≈ 9·10⁷.
+  - Nel C++ della pipeline (layout per righe: la somma di ogni colonna è sequenziale riga per riga) abbiamo provato 300 colonne costanti con 1 e 8 thread: **sempre std = 0**. Quindi il problema **non** si è visto nella pipeline, ma niente lo garantisce (dipende dall'ordine delle somme, che cambia con layout, thread e vettorizzazione).
+- **[deciso]** stessa regola di `StandardScaler` (`_is_constant_feature`, dal limite d'errore delle due passate di Chan, Golub, LeVeque): colonna costante se **var ≤ N·ε·var + (N·media·ε)²** (ε = 2,2·10⁻¹⁶). Motivi:
+  1. è un criterio **giustificato dalla teoria dell'errore**: una varianza sotto quel limite non si distingue da 0 con questi calcoli;
+  2. coincide con la libreria di riferimento della validazione;
+  3. sui nostri dati non cambia nulla (sintetici: solo la colonna davvero costante; ESA: nessuna), quindi è una **rete di sicurezza** senza effetti collaterali;
+  4. costo zero: si calcola una volta per colonna, fuori dal ciclo.
+  - Differenza voluta con scikit-learn: per le colonne costanti noi mettiamo l'inverso a **0** (z = 0 esatto), scikit-learn mette la scala a 1 (z = x − media ≈ 10⁻¹², non esattamente 0).
+  - Min-max: resta il test `max == min`, che è **esatto** (min e max non hanno arrotondamenti).
+  - Codice: `inverse_std_or_zero` in `src/normalize.cpp`. Il validatore (`validate_normalize.py`) ora riconosce le colonne costanti con `max == min` (verità esatta) invece di `std == 0`.
+
+#### 2. Scoperta: la correzione della media peggiorava la media sui dati ESA → somma di Kahan
+- **Sintomo**: prima validazione dello z-score su un anno ESA (2005): **FAIL** "z-score vs scikit-learn", 1,8·10⁻¹¹ sulla colonna 60; la media dello z-score era −1,8·10⁻¹¹ invece di ~10⁻¹⁶ (misurata con `math.fsum`, somma esatta: non è un errore di NumPy).
+- **Indagine** (colonna 60 del 2005, 1 051 200 righe):
+
+  | modo di calcolare la media | errore relativo |
+  |---|---|
+  | solo passata 1 (somma semplice) | 0 (esatta) |
+  | due passate corrette (il nostro metodo) | **1,6·10⁻¹¹** |
+  | stessi valori **mescolati**, due passate corrette | 3,3·10⁻¹⁵ |
+  | due passate corrette con **Kahan** sulla correzione | 0 |
+
+- **Causa**: lo zero-order hold (D8) crea **lunghe sequenze di valori identici** (colonna 60: 122 cambi di valore in 1 051 200 righe, ~8500 righe uguali di fila). Nella seconda passata d = x − media è lo stesso numero per migliaia di righe, e gli errori di arrotondamento della somma corrente vanno **tutti nella stessa direzione** invece di compensarsi a caso: l'errore cresce come N·ε invece che come √N·ε. La correzione c/N (pensata per togliere l'errore della media, Chan-Golub-LeVeque) diventa essa stessa la fonte d'errore. Con i valori mescolati (stessa distribuzione, nessuna sequenza) l'errore sparisce → la causa è l'**ordine** dei dati, non i valori.
+- **Somma di Kahan** (compensata): a ogni addizione si calcola la parte persa per arrotondamento e la si riaggiunge alla successiva (4 operazioni invece di 1). Non serve riordinare i dati; funziona con la vettorizzazione su colonne (`omp simd` non riordina le operazioni di una stessa colonna) e **senza `-ffast-math`** (che permetterebbe al compilatore di semplificare (t − s) − y = 0 e cancellare la compensazione).
+- **[deciso]** Kahan sulle due somme della seconda passata (Σd e Σd²) delle statistiche corrette, sequenziale e parallela (`kahan_add` in `src/stats.cpp`).
+  - Parallelo: le somme q e c sono private per thread grazie a `reduction`; le compensazioni sono array **privati per thread**, con 64 B di margine ai lati (niente false sharing, P2). La compensazione rimasta a fine ciclo in ogni thread si scarta: è un solo errore di arrotondamento per thread, non N.
+  - Report di vettorizzazione: i cicli della seconda passata restano vettorizzati (AVX2, 32 B).
+- **Risultati dopo Kahan**:
+  - colonna 60 e tutte le altre: media e std **uguali al valore arrotondato correttamente** (controllato con somme esatte; per la colonna 10, 7 valori distinti, std esatta calcolata con frazioni: errore C++ **0**);
+  - esperimento di precisione di D3 rimisurato: due passate corrette double, std delle colonne normali 3,4·10⁻¹⁴ → **1,2·10⁻¹⁶**; float/float, std 6,1·10¹ → 4·10⁻³ (tabella aggiornata in D3);
+  - **sorpresa nella validazione**: dopo Kahan è comparso un nuovo FAIL, 3,5·10⁻⁹ sulla colonna 10 (contatore derivato, std 3,2·10⁻⁸, |z| fino a 395). Controllo con la std esatta (frazioni): C++ esatto, **scikit-learn sbagliato di 8,9·10⁻¹²** relativo; 395 × 8,9·10⁻¹² ≈ 3,5·10⁻⁹. L'errore era del riferimento. Il validatore ora ha anche un termine di tolleranza proporzionale a |z| (errore relativo della scala 10⁻¹⁰ × |valore|), spiegato nel suo docstring. Con questo: **tutti i controlli OK** su sintetici e ESA 2005 (`results/validate_normalize_esa2005.log`), `validate_stats.py` OK su entrambi, `validate_pca.py` OK sul 2005 (`results/validate_pca_esa2005.log`).
+  - ThreadSanitizer + Archer (`stats`, `normalize`, `pca --par --inplace`; `static` e `dynamic,1`): 0 avvisi.
+- **Costo in tempo** (A/B nella stessa sessione, statistiche 10⁶ × 500, `layout rows_seq/rows_par`):
+
+  | | senza Kahan | con Kahan | |
+  |---|---|---|---|
+  | 1 thread | 0,507 s | 0,616 s | +21 % |
+  | 8 thread | 0,151 s | 0,162 s | +7 % (intervalli di confidenza sovrapposti) |
+
+  - In sequenziale lo stadio era già all'80 % del tetto della memoria (P13): le 6 operazioni in più per valore e la catena di dipendenze di Kahan si vedono. Con 8 thread il limite è la RAM e il calcolo in più si nasconde quasi del tutto → **in parallelo l'accuratezza costa poco**. (Effetto collaterale: lo speedup delle statistiche cresce un po', perché il sequenziale rallenta di più; corretto, perché sequenziale e parallelo usano lo stesso algoritmo.)
+  - **[deciso]** tenere Kahan: +7 % su uno stadio che pesa ~25 % del tempo parallelo ESA, in cambio di statistiche esatte su dati reali con sequenze ripetute. È proprio il tipo di "attenzione numerica" chiesto dalla traccia (punto 4).
+- La variante `colmajor` di P7 (`src/layout.cpp`) **non** usa Kahan: è un esperimento sul layout, confrontato con `rows_seq` solo sui dati sintetici (dove la differenza resta ~10⁻¹⁴).
+
+#### 3. Convergenza della power iteration sui dati ESA
+- Spettro della matrice di correlazione dell'intera tabella (`scripts/esa_spectrum.py`, NumPy `eigvalsh` leggendo a blocchi; `results/esa_spectrum.log`): λ₁ = 21,68, λ₂ = 16,75, λ₃ = 6,52, λ₄ = 5,04, λ₅ = 4,00; traccia 76 (= numero di canali, come deve essere per dati standardizzati).
+- **λ₂/λ₁ = 0,77**: l'errore si riduce di 0,77 a ogni passo → per arrivare a 10⁻¹² servono ln(10⁻¹²)/ln(0,77) ≈ **107 iterazioni**; misurate **104**. Sui sintetici λ₂/λ₁ = 0,12 → 15 iterazioni. Spiega perché la power iteration ESA fa 7 volte più iterazioni (ma pesa comunque 0,0 % del tempo, D = 76).
+- Le prime due componenti sono vicine (28 % e 22 % della varianza): due modi di variazione quasi ugualmente importanti nei 14 anni. Sul solo 2005 la prima domina di più (45 %, λ₂/λ₁ = 0,29, 24 iterazioni) → **[ipotesi]** su 14 anni il comportamento dominante cambia nel tempo (stagioni, invecchiamento, cambi di modalità), e nessun singolo modo domina. Interessante per la discussione, non approfondito.
+
+#### Misure ESA aggiornate e un nuovo errore di metodo (swap da file temporanei)
+- Dopo Kahan la pipeline ESA è stata rimisurata. Una prima ripetizione ha dato di nuovo **swap** (2,2 milioni di pagine) e tempi peggiori: la causa erano **7,3 GB di file di prova** lasciati nella cartella temporanea `/tmp`, che in WSL è un *tmpfs* (un disco in RAM: i file occupano memoria vera e il kernel non può liberarla, solo spostarla nello swap). Rimossi i file, ripetuta la misura: **0 pagine scritte nello swap**.
+  - **Regola per le misure finali** **[deciso]**: prima di misurare, nessun file grande in `/tmp`; controllare con `free -m` che la memoria "used" e "shared" sia piccola; se serve, svuotare la page cache dei file di dati (`posix_fadvise DONTNEED`, non serve `sudo`). Da mettere nello script delle misure finali.
+- Risultati (8 thread, mediane; `results/pipeline_esa.csv`; sostituiscono quelli di P14):
+
+  | stadio | seq | 8 thread | speedup |
+  |---|---|---|---|
+  | statistiche (con Kahan) | 1,30 | 0,414 | 3,1× |
+  | z-score (in-place) | 0,69 | 0,324 | 2,1× |
+  | covarianza | 3,86 | 0,772 | 5,0× |
+  | power iteration | 0,00009 | 0,00038 | 0,24× |
+  | proiezione | 0,54 | 0,171 | 3,2× |
+  | **totale** | **6,47** | **1,69** | **3,8×** |
+
+  - seq vs par: autovettore 4,6·10⁻¹², λ₁ 1,6·10⁻¹¹, proiezione 5,3·10⁻¹⁰ (prima di Kahan 1,2·10⁻¹¹ / 9,2·10⁻¹¹ / 2,2·10⁻⁹): le statistiche ora sono esatte, ciò che resta viene dall'ordine delle somme nella covarianza amplificato dai canali con std piccola (ipotesi di P14). Valori che cambiano di qualche percento tra sessioni (es. covarianza seq 3,40 → 3,86 s, codice non cambiato): rumore di sessione, da rimisurare a macchina scarica (punto 3 della lista).
 
 ## Experimental setup
 

@@ -1,6 +1,7 @@
 #include "normalize.hpp"
 #include "simd.hpp"
 
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -90,11 +91,34 @@ std::vector<double> inverse_or_zero(const std::vector<double>& width) {
     return inv;
 }
 
+// Inverse standard deviation of each column, or 0 for a column that is constant up to rounding.
+// Testing std == 0 is not enough: for a constant column the computed variance is a tiny positive
+// rounding residue in ~5 % of cases (measured: values like 0.1 cannot be stored exactly, the mean
+// is off by ~1e-16 relative and the two-pass sums do not cancel exactly), and z = d / std would
+// then give values around 1e8 instead of 0.
+// Same rule as scikit-learn (StandardScaler, _is_constant_feature), from the error bound of the
+// two-pass variance (Chan, Golub, LeVeque 1983): a variance not larger than
+//     N * eps * var + (N * mean * eps)^2
+// cannot be told apart from 0. Those columns get inverse 0, so their z-score is exactly 0
+// (scikit-learn uses scale 1 instead and returns x - mean, which is ~1e-12, not exactly 0).
+std::vector<double> inverse_std_or_zero(const ColumnStats& s, std::size_t n) {
+    constexpr double eps = std::numeric_limits<double>::epsilon();
+    const double N = static_cast<double>(n);
+    std::vector<double> inv(s.std.size());
+    for (std::size_t j = 0; j < s.std.size(); ++j) {
+        const double var = s.std[j] * s.std[j];
+        const double drift = N * s.mean[j] * eps;
+        const bool constant = var <= N * eps * var + drift * drift;
+        inv[j] = constant ? 0.0 : 1.0 / s.std[j];
+    }
+    return inv;
+}
+
 template <bool Parallel>
 void zscore_impl(const Matrix& X, const ColumnStats& s, Matrix& out) {
     check_sizes(X, s, out);
     // one division per column here, then only multiplications in the loop
-    affine_columns<Parallel>(X, s.mean, inverse_or_zero(s.std), out);
+    affine_columns<Parallel>(X, s.mean, inverse_std_or_zero(s, X.rows), out);
 }
 
 template <bool Parallel>
@@ -115,9 +139,9 @@ void zscore_par(const Matrix& X, const ColumnStats& s, Matrix& out) { zscore_imp
 void minmax_par(const Matrix& X, const ColumnStats& s, Matrix& out) { minmax_impl<true>(X, s, out); }
 void zscore_inplace_seq(Matrix& X, const ColumnStats& s) {
     check_sizes(X, s, X);
-    affine_columns_inplace<false>(X, s.mean, inverse_or_zero(s.std));
+    affine_columns_inplace<false>(X, s.mean, inverse_std_or_zero(s, X.rows));
 }
 void zscore_inplace_par(Matrix& X, const ColumnStats& s) {
     check_sizes(X, s, X);
-    affine_columns_inplace<true>(X, s.mean, inverse_or_zero(s.std));
+    affine_columns_inplace<true>(X, s.mean, inverse_std_or_zero(s, X.rows));
 }

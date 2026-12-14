@@ -11,7 +11,8 @@ struct OneColumn {
 };
 
 // Corrected two-pass statistics of ONE column: n values, `stride` doubles apart.
-// Same formulas as stats_two_pass_corrected_seq; the column is read twice.
+// Same formulas as stats_two_pass_corrected_seq, but plain sums in pass 2 (no Kahan): this file
+// only compares memory layouts, on the synthetic data. The column is read twice.
 // Contiguous = true (stride 1) lets the compiler use plain vector loads.
 template <bool Contiguous>
 OneColumn column_stats(const double* __restrict col, std::size_t n, std::size_t stride) {
