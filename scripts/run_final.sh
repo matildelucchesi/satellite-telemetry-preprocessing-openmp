@@ -21,7 +21,11 @@ THREADS_ALL="1 2 4 8 16 32"        # the course list: up to 2x the 16 hardware t
 THREADS_NOSIMD="1 2 4 8 16"
 ARCHER=/usr/lib/llvm-21/lib/libarcher.so
 # matrices (can be overridden, e.g. with small files for a quick test of the script)
-D500=${D500:-data/synthetic_d500.bin}       # reference matrix for the timings (10^6 x 500, D7)
+D500=${D500:-data/synthetic_n1300k_d500.bin}  # reference matrix for the timings (1.3*10^6 x 500,
+                                              # sequential pipeline ~10 s at full CPU speed, D7)
+LAYOUT_DATA=${LAYOUT_DATA:-data/synthetic_d500.bin}  # 10^6 x 500 for the layout part: it holds X, the
+                                              # column-major copy and (transpose) a third matrix,
+                                              # 3 x 5.2 GB would not fit in memory; 3 x 4 GB does
 D100=${D100:-data/synthetic.bin}            # second size (10^6 x 100)
 ESA=${ESA:-data/esa_mission1.bin}           # real data (14 728 320 x 76, 9 GB)
 TSAN_DATA=${TSAN_DATA:-data/synthetic_tsan.bin}  # small matrix for ThreadSanitizer
@@ -63,7 +67,7 @@ SWAP0=$(swap_out)
 # ------------------------------------------------------------------------------------------
 if want checks; then
     step "checks and environment"
-    for f in $D500 $D100 $ESA $TSAN_DATA; do [ -f "$f" ] || fail "missing $f"; done
+    for f in $D500 $LAYOUT_DATA $D100 $ESA $TSAN_DATA; do [ -f "$f" ] || fail "missing $f"; done
     tmp_mb=$(df -m --output=used /tmp | tail -1 | tr -d ' ')
     echo "/tmp uses $tmp_mb MB"
     [ "$tmp_mb" -lt 500 ] || fail "/tmp holds $tmp_mb MB (RAM disk in WSL): delete large files first"
@@ -167,7 +171,7 @@ if want esa; then
 fi
 
 if want nosimd; then
-    step "pipeline without SIMD (build-novec) on synthetic_d500"
+    step "pipeline without SIMD (build-novec) on $(basename $D500 .bin)"
     drop_data_cache
     ./build-novec/pca $D500 --seq --csv "$OUT/pipeline_d500_nosimd.csv"
     sweep "$THREADS_NOSIMD" static ./build-novec/pca $D500 --par --csv "$OUT/pipeline_d500_nosimd.csv"
@@ -208,8 +212,8 @@ fi
 
 if want layout; then
     step "layout: by rows, by columns, column-major copy"
-    OMP_NUM_THREADS=1 ./build/layout $D500 "$OUT/layout_d500.csv" rows_seq bycols_seq colmajor_seq
-    sweep "1 2 4 8 16" static ./build/layout $D500 "$OUT/layout_d500.csv" rows_par bycols_par colmajor_par transpose
+    OMP_NUM_THREADS=1 ./build/layout $LAYOUT_DATA "$OUT/layout_d500.csv" rows_seq bycols_seq colmajor_seq
+    sweep "1 2 4 8 16" static ./build/layout $LAYOUT_DATA "$OUT/layout_d500.csv" rows_par bycols_par colmajor_par transpose
 fi
 
 # ------------------------------------------------------------------------------------------

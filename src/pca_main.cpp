@@ -25,6 +25,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <cstring>
 #include <exception>
@@ -81,6 +82,7 @@ PipelineResult run_pipeline(Matrix& X, Matrix* Z, bool parallel, const std::stri
     std::vector<double> totals, cpu_totals;
 
     const bool inplace = Z == nullptr;
+    const bool print_runs = std::getenv("PCA_PRINT_RUNS") != nullptr;
     for (int run = 0; run < kWarmup + kRuns; ++run) {
         // the in-place run 0 starts from the freshly loaded file; later runs restore X first
         if (inplace && run > 0) reload_matrix(path, X);   // I/O: not timed
@@ -117,6 +119,11 @@ PipelineResult run_pipeline(Matrix& X, Matrix* Z, bool parallel, const std::stri
         if (parallel) project_par(Zr, res.pc.v, res.proj); else project_seq(Zr, res.pc.v, res.proj);
         timer.stop(t[4], c[4]);
 
+        if (print_runs) {   // diagnostics: every run, warm-up included (PCA_PRINT_RUNS=1)
+            std::fprintf(stderr, "  run %d%s:", run, run < kWarmup ? " (warm-up)" : "");
+            for (int k = 0; k < kStages; ++k) std::fprintf(stderr, " %s %.4f", kStageNames[k], t[k]);
+            std::fprintf(stderr, "\n");
+        }
         if (run >= kWarmup) {
             double sum = 0.0, cpu_sum = 0.0;
             for (int k = 0; k < kStages; ++k) {
