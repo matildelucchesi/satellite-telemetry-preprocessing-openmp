@@ -1,0 +1,10 @@
+threads,stage,variant,AI_flop_per_byte,GFLOPs,seconds,roof_GFLOPs,fraction_of_roof
+1,statistics,SIMD,0.3125,6.442,0.5045,9.519,0.677
+1,zscore,SIMD,0.125,3.038,0.4279,3.808,0.798
+1,covariance,SIMD,62.62,36.61,8.896,76.32,0.480
+1,projection,SIMD,0.2495,5.491,0.2367,7.6,0.723
+16,statistics,SIMD,0.3125,20.45,0.1589,20.82,0.982
+16,zscore,SIMD,0.125,7.132,0.1823,8.328,0.856
+16,covariance,SIMD,62.62,193.3,1.685,513.2,0.377
+16,projection,SIMD,0.2495,17.64,0.07369,16.62,1.061
+1,covariance,no SIMD,62.62,15.8,20.61,18.71,0.844

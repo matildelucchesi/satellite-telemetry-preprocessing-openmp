@@ -4,8 +4,10 @@
 Roofs (measured, not datasheet):
   - memory: best bandwidth over the five STREAM-like kernels (results/bandwidth.csv);
   - compute: best AVX2 FMA peak (results/peak_flops.csv), plus the scalar peak for 1 thread.
-Points: median stage times of the pipeline (results/pipeline_d500.csv), 1 thread
-(sequential) and 8 threads (best configuration), plus the covariance without SIMD.
+Points: median stage times of the pipeline on the reference matrix, sequential and with
+THREADS_PAR threads, plus the covariance without SIMD. File names: the final run of
+scripts/run_final.sh (pipeline_synthetic_n1300k_d500.csv, best configuration 16 threads) or,
+if that file is missing, the earlier development runs (pipeline_d500.csv, 8 threads).
 
 Arithmetic intensity (AI) = FLOP / bytes moved to or from memory, counted like STREAM
 (every array once, no write-allocate):
@@ -29,7 +31,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 RESULTS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results")
 PREFIX = Path(sys.argv[2]) if len(sys.argv) > 2 else RESULTS / "roofline"
-THREADS_PAR = 8
+if (RESULTS / "pipeline_synthetic_n1300k_d500.csv").exists():
+    PIPELINE, THREADS_PAR = "pipeline_synthetic_n1300k_d500.csv", 16
+else:
+    PIPELINE, THREADS_PAR = "pipeline_d500.csv", 8
 
 # Reference palette (categorical slots in fixed order), text inks, hairline grid.
 STAGE_COLOR = {
@@ -89,7 +94,7 @@ def best(rows, kernel, threads, col):
                if (kernel is None or r["kernel"] == kernel) and int(r["threads"]) == threads)
 
 
-pipeline = read_csv("pipeline_d500.csv")
+pipeline = read_csv(PIPELINE)
 nosimd = read_csv("pipeline_d500_nosimd.csv")
 bw = read_csv("bandwidth.csv")
 peak = read_csv("peak_flops.csv")
@@ -129,7 +134,7 @@ for ax, thr in zip(axes, (1, THREADS_PAR)):
     r = roofs[thr]
     ridge = r["peak"] / r["bw"]
     ax.plot([ai_min, ridge, ai_max], [ai_min * r["bw"], r["peak"], r["peak"]], color=TEXT, lw=2)
-    ax.text(0.8, 0.8 * r["bw"] / 3.5, f"memory {r['bw']:.0f} GB/s", ha="left", va="top",
+    ax.text(0.8, 0.8 * r["bw"] / 5, f"memory {r['bw']:.0f} GB/s", ha="left", va="top",
             color=TEXT_2, fontsize=8)
     ax.text(ai_max / 1.15, r["peak"] * 1.12, f"AVX2 peak {r['peak']:.0f} GFLOP/s",
             ha="right", color=TEXT_2, fontsize=8)
