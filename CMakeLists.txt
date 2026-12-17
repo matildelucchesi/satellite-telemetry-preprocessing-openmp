@@ -67,3 +67,7 @@ target_link_libraries(bandwidth PRIVATE matrix)
 # Compute peak benchmark (FMA throughput, AVX2 and scalar): compute roof for the roofline
 add_executable(peak_flops src/peak_flops_main.cpp)
 target_link_libraries(peak_flops PRIVATE matrix)
+
+# Effective core frequency (chain of dependent additions): documents the clock during measurements
+add_executable(frequency src/frequency_main.cpp)
+target_link_libraries(frequency PRIVATE matrix)

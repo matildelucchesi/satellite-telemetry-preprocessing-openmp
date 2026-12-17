@@ -961,28 +961,54 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 | picco di calcolo | FMA AVX2 / scalare, thread 1–16, frequenza | `peak_flops` | fatto (P10) |
 | roofline | AI per stadio, tetti misurati, 1 e 8 thread | `scripts/plot_roofline.py` (dai CSV) | fatto (P13) |
 | dati ESA reali, in-place | 14,7·10⁶ × 76, seq e 8 thread | `pca --inplace` | fatto (P14) |
-| weak scaling (extra) | N proporzionale ai thread | **[da fare]** | |
+| weak scaling (extra) | N proporzionale ai thread | **escluso** (vedi Fase 7) | — |
 | cache (extra) | miss L1 / LL simulati, 3 layout | Valgrind Cachegrind, `layout` | fatto (P12) |
 - Regola: `OMP_SCHEDULE` sempre impostata (il default di libgomp con `schedule(runtime)` è `dynamic,1`, P1); `run_threads.sh` usa `static` se non indicato; la pipeline imposta lo schedule per stadio con `omp_set_schedule`.
 - Thread oltre 16 (oversubscription): 20 e 32 misurati (P11); `run_threads.sh` arriva a 32.
 
 #### Fase 7 – Ambiente, disturbi e misure finali
-- Hardware e software: vedi sopra (i7-13620H 6P + 4E, 16 thread; WSL 2 con topologia non reale; ~15 GiB). **[da fare]** frequenze, tipo di RAM, versioni di Ubuntu e kernel.
+- Hardware e software: vedi sopra (i7-13620H 6P + 4E, 16 thread; WSL 2 con topologia non reale; ~15 GiB; frequenze, RAM DDR5-5200, versioni documentate in "Hardware"/"Software", P9, P10).
 - **Fonti di variabilità osservate**:
   - stessa misura in sessioni diverse: sequenziale della pipeline 10,9 s (P5) contro 12,1 s (P6);
   - core diversi (P/E, hyperthreading) → squilibrio con `static` oltre 4-8 thread (P4);
   - con 16 thread su 16 thread hardware un thread sospeso dal sistema blocca tutti alla barriera (mediana anomala della power iteration in P6).
-- **Protocollo per le misure finali** **[da fare]**:
-  1. alimentatore collegato, profilo di prestazioni massimo di Windows (oggi "Bilanciato": la CPU resta a ~3,1 GHz, P10), altre applicazioni chiuse; misurare la frequenza prima e dopo;
-  2. un unico script che lancia **tutte** le misure di fila nella stessa sessione (stesse condizioni per tabelle e grafici);
-  3. CSV in `results/final/`, più un file con data, versione del codice (commit), compilatore e flag;
-  4. eventualmente più ripetizioni (es. 10) per le misure con deviazione standard alta;
-  5. `OMP_PROC_BIND`/`OMP_PLACES`: provati, nessun effetto affidabile sotto WSL → misure senza binding (P11).
+- **Weak scaling: escluso** **[deciso]** (2026-12-14). Nella traccia è un "extra" (CLAUDE.md: "strong scaling (extra: weak scaling)"); scelta dell'utente di restare **pertinenti al 100 % alla traccia e a quanto spiegato a lezione**. Le linee guida della relazione chiedono però il confronto con "Amdahl, Gustafson": Gustafson si discute confrontando le tre dimensioni del problema già misurate (vedi Discussion), senza un esperimento apposito. Anche **Cachegrind** (P12) resta com'è: è una simulazione deterministica, non una misura di tempo, e non va ripetuta.
+- **Protocollo per le misure finali** **[deciso]** — script unico `scripts/run_final.sh` (scritto e provato su matrici piccole il 2026-12-14):
+  - **Perché uno script unico**: tutte le tabelle e le figure vengono dalla stessa sessione, con la macchina nelle stesse condizioni (le misure di oggi vengono da giorni diversi: es. covarianza sequenziale 10,9 s in P5 e 12,1 s in P6). Le linee guida chiedono anche di chiudere i processi inutili (p. 42).
+  - **Prima di lanciarlo** (a mano):
+    1. alimentatore collegato; in Windows *Impostazioni → Sistema → Alimentazione → Modalità risparmio energia* = **"Prestazioni migliori"** (con "Bilanciato" la CPU resta a ~3,1 GHz, P10);
+    2. chiudere **tutte** le altre applicazioni, compresi l'app di Claude e VS Code; lanciare lo script da un **terminale Ubuntu**;
+    3. non usare il PC durante la misura (~1–1,5 ore).
+  - **Cosa controlla da solo lo script** (parte `checks`; si ferma se qualcosa non va):
+    - i file di dati esistono;
+    - `/tmp` quasi vuota (in WSL è un disco in RAM: 7,3 GB di file lì hanno causato swap, P15);
+    - memoria già usata < 2 GB (nessun altro programma pesante);
+    - **nessuna modifica non committata**: i risultati devono corrispondere a un commit preciso;
+    - svuota la page cache dei file di dati (`posix_fadvise`), anche prima di ogni misura ESA;
+    - scrive `environment.txt`: data, commit, kernel, Ubuntu, `lscpu`, memoria, versioni di compilatori, CMake, Python/NumPy/scikit-learn, schema energetico di Windows e stato dell'alimentatore (letti da WSL con `powercfg.exe` e `powershell.exe`). La "modalità risparmio energia" di Windows 11 non si legge da lì: lo dice la **frequenza misurata**.
+  - **Parti, nell'ordine** (`PARTS="..."` per rilanciarne solo alcune):
+    1. `build`: ricompila le tre build (misura `-O3 -march=native`, senza SIMD, TSan con clang);
+    2. `tsan`: **regola del corso** — ogni programma parallelo una volta sotto ThreadSanitizer + Archer (static e dynamic,1) prima di qualsiasi tempo; se c'è un avviso lo script si ferma;
+    3. `roofs`: frequenza (nuovo programma `src/frequency_main.cpp`), banda (STREAM), picco di calcolo, con 1–16 thread → tetti del roofline;
+    4. `pipeline`: strong scaling della pipeline su 10⁶ × 500 e 10⁶ × 100 (sequenziale una volta, parallelo con **1, 2, 4, 8, 16, 32** thread);
+    5. `esa`: lo stesso sui dati ESA (in-place);
+    6. `nosimd`: pipeline senza SIMD, 1–16 thread;
+    7. `reductions`: riduzioni (reduction, critical, atomic, lock, false sharing con e senza padding), 1–32 thread;
+    8. `covariance`: critical / reduction / atomic / per colonne, 1–32 thread (`dynamic,8` come nella pipeline);
+    9. `normalize`: z-score e min-max, prima scrittura e regime, 1–32 thread;
+    10. `schedules`: 9 schedule × 8 e 16 thread su statistiche, normalizzazione e covarianza;
+    11. `layout`: per righe / per colonne / copia per colonne;
+    12. fine: frequenza di nuovo (per vedere se la CPU ha rallentato scaldandosi) e **pagine scritte nello swap durante tutta la misura** (deve essere 0).
+  - Output in `results/final/<data-ora>/` (CSV + `run.log` + `environment.txt` + `tsan.txt`). Le misure precedenti in `results/` restano come storia dei passi P1–P15; **[deciso]** la relazione userà solo `results/final/`.
+  - Ripetizioni: quelle dei programmi (1–2 warm-up + 5 misure, mediana, dev. std, IC 95 %, tempo CPU).
+  - Affinità (`OMP_PROC_BIND`/`OMP_PLACES`): non ripetuta, nessun effetto affidabile sotto WSL (P11).
+  - **Frequenza come strumento di controllo** (`frequency`): catena di somme intere dipendenti (1 per ciclo). Prova del 2026-12-14 ("Bilanciato"): 3,13 GHz con 1 thread, 3,00 con 8; con 16 thread **4 thread a ~2,0 GHz** e 12 a ~2,85 → quasi certamente i **4 E-core**, che WSL non mostra (frequenza massima più bassa dei P-core). Conferma dal software della struttura ibrida 6P + 4E, utile per spiegare lo squilibrio con `static` oltre 8 thread.
+- **[da fare]** (utente) lanciare `scripts/run_final.sh` con la macchina preparata come sopra, poi rigenerare grafici e tabelle da `results/final/`.
 
 #### Fase 8 – Analisi
 - Speedup ed efficienza per stadio e per la pipeline (grafici come in `report/img_studio/make_charts_parallel.py`).
 - Banda (GB/s) e GFLOP/s contro i limiti misurati (STREAM) e teorici (picco FLOP) → **roofline** (fatto, P13).
-- Legge di **Amdahl** (quota degli stadi di memoria che cresce con i thread) e **Gustafson** (con il weak scaling).
+- Legge di **Amdahl** (quota degli stadi di memoria che cresce con i thread) e **Gustafson** discussa **senza** esperimento di weak scaling: le linee guida chiedono il confronto con Amdahl e Gustafson; i nostri tre problemi (10⁶ × 100, 10⁶ × 500, ESA 14,7·10⁶ × 76) hanno frazioni parallele diverse. Con D = 500 la covarianza (la parte che scala) pesa ~90 % del sequenziale e lo speedup è più alto (5,2×) che con D = 100 (3,7×) o ESA (3,8×): un problema "più grande" nella parte parallela scala meglio, che è l'idea di Gustafson.
 - Lettura dello speedup insieme ai tempi assoluti (P6: senza SIMD lo speedup sembra migliore solo perché il sequenziale è più lento).
 
 ## Results and analysis — osservazioni per la relazione
@@ -1030,7 +1056,7 @@ Messaggi principali emersi da P1–P7, già pronti per le sezioni "Results" e "D
 
 ## Discussion
 - Struttura proposta: (1) limite di ogni stadio e roofline; (2) Amdahl sulla pipeline; (3) speedup contro tempo assoluto; (4) sincronizzazione e false sharing; (5) limiti dell'ambiente (WSL 2, P/E core, rumore); (6) lezioni apprese. Contenuti: vedi "osservazioni trasversali" sopra.
-- **[da fare]** Gustafson con il weak scaling, se fatto.
+- Gustafson: discusso con le tre dimensioni del problema, senza weak scaling (escluso perché extra, vedi Fase 7).
 
 ## Conclusions
 - (da riempire)
