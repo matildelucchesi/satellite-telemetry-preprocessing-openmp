@@ -1,0 +1,1486 @@
+output: results/final/20261217-1354   parts: checks build tsan roofs pipeline esa nosimd reductions covariance normalize schedules layout
+
+=== 13:54:31  checks and environment
+/tmp uses 3 MB
+memory used before starting: 757 MB
+date: 2026-12-17T13:54:31+01:00
+commit: d53b1cb582494dc2544a7e0e6124ad281478ad8b
+Model name:                              13th Gen Intel(R) Core(TM) i7-13620H
+Windows power scheme:
+GUID combinazione risparmio energia: 381b4222-f694-41f0-9685-ff5bb260df2e  (Bilanciato)  (Windows 11 "power mode" (Settings > System > Power) is not shown here: the measured
+Battery status (2 = on AC power):
+2
+
+=== 13:54:33  build: measurement, no-SIMD, ThreadSanitizer
+builds done
+
+=== 13:54:36  ThreadSanitizer + Archer on every parallel program
+  static  stats data/synthetic_tsan.bin: 0 warnings
+  static  normalize data/synthetic_tsan.bin: 0 warnings
+  static  covariance data/synthetic_tsan.bin par_critical par_reduction par_atomic par_cols: 0 warnings
+  static  pca data/synthetic_tsan.bin --par: 0 warnings
+  static  pca data/synthetic_tsan.bin --par --inplace: 0 warnings
+  static  reduction_variants data/synthetic_tsan.bin: 0 warnings
+  static  layout data/synthetic_tsan.bin /dev/null rows_par bycols_par colmajor_par transpose: 0 warnings
+  static  bandwidth 200000: 0 warnings
+  static  peak_flops 1: 0 warnings
+  static  frequency 10: 0 warnings
+  dynamic,1  stats data/synthetic_tsan.bin: 0 warnings
+  dynamic,1  normalize data/synthetic_tsan.bin: 0 warnings
+  dynamic,1  covariance data/synthetic_tsan.bin par_critical par_reduction par_atomic par_cols: 0 warnings
+  dynamic,1  pca data/synthetic_tsan.bin --par: 0 warnings
+  dynamic,1  pca data/synthetic_tsan.bin --par --inplace: 0 warnings
+  dynamic,1  reduction_variants data/synthetic_tsan.bin: 0 warnings
+  dynamic,1  layout data/synthetic_tsan.bin /dev/null rows_par bycols_par colmajor_par transpose: 0 warnings
+  dynamic,1  bandwidth 200000: 0 warnings
+  dynamic,1  peak_flops 1: 0 warnings
+  dynamic,1  frequency 10: 0 warnings
+ThreadSanitizer warnings in total: 0
+
+=== 13:55:23  frequency, memory bandwidth and compute peak (roofline roofs)
+-- threads 1  schedule static
+threads  1  frequency (GHz): median 4.75  min 4.75  max 4.75   per thread: 4.75
+-- threads 2  schedule static
+threads  2  frequency (GHz): median 4.65  min 4.64  max 4.65   per thread: 4.64 4.65
+-- threads 4  schedule static
+threads  4  frequency (GHz): median 4.47  min 4.41  max 4.52   per thread: 4.52 4.44 4.51 4.41
+-- threads 6  schedule static
+threads  6  frequency (GHz): median 4.47  min 4.44  max 4.50   per thread: 4.47 4.50 4.47 4.44 4.50 4.45
+-- threads 8  schedule static
+threads  8  frequency (GHz): median 4.38  min 4.28  max 4.43   per thread: 4.28 4.37 4.36 4.40 4.37 4.43 4.39 4.41
+-- threads 10  schedule static
+threads 10  frequency (GHz): median 4.33  min 4.26  max 4.37   per thread: 4.34 4.37 4.34 4.26 4.30 4.33 4.29 4.34 4.32 4.32
+-- threads 12  schedule static
+threads 12  frequency (GHz): median 4.23  min 4.11  max 4.32   per thread: 4.32 4.26 4.11 4.22 4.12 4.28 4.27 4.14 4.18 4.25 4.18 4.24
+-- threads 16  schedule static
+threads 16  frequency (GHz): median 4.02  min 3.75  max 4.27   per thread: 4.08 4.22 3.81 3.99 4.05 4.08 4.27 3.89 3.91 4.20 3.75 3.77 3.91 3.99 4.24 4.06
+-- threads 1  schedule static
+n=50000000 doubles per array (400 MB each), threads=1
+read   best   16.7 GB/s  median   16.6 GB/s  (median 0.0241 s, std 0.0008 s)
+copy   best   25.0 GB/s  median   24.6 GB/s  (median 0.0325 s, std 0.0009 s)
+scale  best   24.4 GB/s  median   24.3 GB/s  (median 0.0330 s, std 0.0004 s)
+add    best   30.5 GB/s  median   29.3 GB/s  (median 0.0409 s, std 0.0024 s)
+triad  best   30.1 GB/s  median   29.7 GB/s  (median 0.0405 s, std 0.0008 s)
+-- threads 2  schedule static
+n=50000000 doubles per array (400 MB each), threads=2
+read   best   32.0 GB/s  median   28.7 GB/s  (median 0.0139 s, std 0.0014 s)
+copy   best   35.1 GB/s  median   33.8 GB/s  (median 0.0237 s, std 0.0010 s)
+scale  best   34.6 GB/s  median   31.9 GB/s  (median 0.0251 s, std 0.0014 s)
+add    best   40.1 GB/s  median   39.5 GB/s  (median 0.0303 s, std 0.0009 s)
+triad  best   40.5 GB/s  median   39.1 GB/s  (median 0.0307 s, std 0.0024 s)
+-- threads 4  schedule static
+n=50000000 doubles per array (400 MB each), threads=4
+read   best   45.9 GB/s  median   44.7 GB/s  (median 0.0090 s, std 0.0002 s)
+copy   best   56.5 GB/s  median   55.8 GB/s  (median 0.0143 s, std 0.0004 s)
+scale  best   54.3 GB/s  median   45.5 GB/s  (median 0.0176 s, std 0.0020 s)
+add    best   56.8 GB/s  median   53.5 GB/s  (median 0.0224 s, std 0.0016 s)
+triad  best   57.0 GB/s  median   50.4 GB/s  (median 0.0238 s, std 0.0019 s)
+-- threads 6  schedule static
+n=50000000 doubles per array (400 MB each), threads=6
+read   best   59.4 GB/s  median   52.5 GB/s  (median 0.0076 s, std 0.0003 s)
+copy   best   51.6 GB/s  median   50.6 GB/s  (median 0.0158 s, std 0.0005 s)
+scale  best   53.7 GB/s  median   50.4 GB/s  (median 0.0159 s, std 0.0007 s)
+add    best   57.0 GB/s  median   53.1 GB/s  (median 0.0226 s, std 0.0010 s)
+triad  best   61.6 GB/s  median   56.3 GB/s  (median 0.0213 s, std 0.0014 s)
+-- threads 8  schedule static
+n=50000000 doubles per array (400 MB each), threads=8
+read   best   63.1 GB/s  median   60.9 GB/s  (median 0.0066 s, std 0.0008 s)
+copy   best   58.3 GB/s  median   55.4 GB/s  (median 0.0144 s, std 0.0004 s)
+scale  best   57.0 GB/s  median   55.1 GB/s  (median 0.0145 s, std 0.0002 s)
+add    best   58.8 GB/s  median   57.6 GB/s  (median 0.0208 s, std 0.0007 s)
+triad  best   59.9 GB/s  median   57.3 GB/s  (median 0.0209 s, std 0.0005 s)
+-- threads 10  schedule static
+n=50000000 doubles per array (400 MB each), threads=10
+read   best   67.1 GB/s  median   65.0 GB/s  (median 0.0062 s, std 0.0003 s)
+copy   best   60.0 GB/s  median   58.5 GB/s  (median 0.0137 s, std 0.0002 s)
+scale  best   60.2 GB/s  median   59.0 GB/s  (median 0.0136 s, std 0.0002 s)
+add    best   61.0 GB/s  median   59.9 GB/s  (median 0.0200 s, std 0.0002 s)
+triad  best   61.2 GB/s  median   60.2 GB/s  (median 0.0199 s, std 0.0004 s)
+-- threads 12  schedule static
+n=50000000 doubles per array (400 MB each), threads=12
+read   best   68.4 GB/s  median   61.6 GB/s  (median 0.0065 s, std 0.0003 s)
+copy   best   57.7 GB/s  median   56.0 GB/s  (median 0.0143 s, std 0.0003 s)
+scale  best   57.0 GB/s  median   56.3 GB/s  (median 0.0142 s, std 0.0003 s)
+add    best   58.7 GB/s  median   57.5 GB/s  (median 0.0209 s, std 0.0003 s)
+triad  best   58.7 GB/s  median   57.6 GB/s  (median 0.0208 s, std 0.0003 s)
+-- threads 16  schedule static
+n=50000000 doubles per array (400 MB each), threads=16
+read   best   66.6 GB/s  median   59.0 GB/s  (median 0.0068 s, std 0.0020 s)
+copy   best   53.7 GB/s  median   49.8 GB/s  (median 0.0161 s, std 0.0010 s)
+scale  best   54.0 GB/s  median   53.4 GB/s  (median 0.0150 s, std 0.0003 s)
+add    best   59.4 GB/s  median   56.5 GB/s  (median 0.0212 s, std 0.0012 s)
+triad  best   58.2 GB/s  median   56.4 GB/s  (median 0.0213 s, std 0.0018 s)
+-- threads 1  schedule static
+threads=1, 100000000 iterations x 12 FMA chains per thread
+avx2    best    76.3 GFLOP/s  median    75.9 GFLOP/s  (75.9 per thread; median 0.1264 s, std 0.0005 s)  check 48.000
+scalar  best    18.7 GFLOP/s  median    18.6 GFLOP/s  (18.6 per thread; median 0.1292 s, std 0.0007 s)  check 12.000
+-- threads 2  schedule static
+threads=2, 100000000 iterations x 12 FMA chains per thread
+avx2    best   137.5 GFLOP/s  median   131.7 GFLOP/s  (65.8 per thread; median 0.1458 s, std 0.0108 s)  check 48.000
+scalar  best    36.5 GFLOP/s  median    33.0 GFLOP/s  (16.5 per thread; median 0.1454 s, std 0.0098 s)  check 12.000
+-- threads 4  schedule static
+threads=4, 100000000 iterations x 12 FMA chains per thread
+avx2    best   289.5 GFLOP/s  median   251.2 GFLOP/s  (62.8 per thread; median 0.1528 s, std 0.0177 s)  check 48.000
+scalar  best    63.1 GFLOP/s  median    60.4 GFLOP/s  (15.1 per thread; median 0.1590 s, std 0.0077 s)  check 12.000
+-- threads 6  schedule static
+threads=6, 100000000 iterations x 12 FMA chains per thread
+avx2    best   384.5 GFLOP/s  median   330.0 GFLOP/s  (55.0 per thread; median 0.1745 s, std 0.0131 s)  check 48.000
+scalar  best    88.1 GFLOP/s  median    79.1 GFLOP/s  (13.2 per thread; median 0.1820 s, std 0.0107 s)  check 12.000
+-- threads 8  schedule static
+threads=8, 100000000 iterations x 12 FMA chains per thread
+avx2    best   384.8 GFLOP/s  median   371.1 GFLOP/s  (46.4 per thread; median 0.2069 s, std 0.0079 s)  check 48.000
+scalar  best    99.7 GFLOP/s  median    93.5 GFLOP/s  (11.7 per thread; median 0.2054 s, std 0.0071 s)  check 12.000
+-- threads 10  schedule static
+threads=10, 100000000 iterations x 12 FMA chains per thread
+avx2    best   440.3 GFLOP/s  median   423.4 GFLOP/s  (42.3 per thread; median 0.2267 s, std 0.0053 s)  check 48.000
+scalar  best   110.5 GFLOP/s  median   105.2 GFLOP/s  (10.5 per thread; median 0.2280 s, std 0.0098 s)  check 12.000
+-- threads 12  schedule static
+threads=12, 100000000 iterations x 12 FMA chains per thread
+avx2    best   459.2 GFLOP/s  median   444.5 GFLOP/s  (37.0 per thread; median 0.2591 s, std 0.0041 s)  check 48.000
+scalar  best   121.2 GFLOP/s  median   118.9 GFLOP/s  (9.9 per thread; median 0.2422 s, std 0.0061 s)  check 12.000
+-- threads 16  schedule static
+threads=16, 100000000 iterations x 12 FMA chains per thread
+avx2    best   513.2 GFLOP/s  median   508.1 GFLOP/s  (31.8 per thread; median 0.3023 s, std 0.0027 s)  check 48.000
+scalar  best   147.6 GFLOP/s  median   143.6 GFLOP/s  (9.0 per thread; median 0.2673 s, std 0.0033 s)  check 12.000
+
+=== 13:56:05  pipeline strong scaling on synthetic_n1300k_d500
+N=1300000 D=500 threads=16
+sequential   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.504512 s  std 0.157099  cpu    0.5045 s    4.9 %
+  zscore        0.427911 s  std 0.003752  cpu    0.4276 s    4.2 %
+  covariance    8.896011 s  std 0.044211  cpu    8.8928 s   86.8 %
+  power         0.000486 s  std 0.000216  cpu    0.0005 s    0.0 %
+  projection    0.236734 s  std 0.047741  cpu    0.2367 s    2.3 %
+  total        10.253738 s  std 0.149920  cpu   10.2526 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 1  schedule static
+N=1300000 D=500 threads=1
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.575753 s  std 0.061753  cpu    0.5758 s    5.6 %
+  zscore        0.439825 s  std 0.012670  cpu    0.4398 s    4.3 %
+  covariance    8.948280 s  std 0.048783  cpu    8.9476 s   87.5 %
+  power         0.000492 s  std 0.000082  cpu    0.0005 s    0.0 %
+  projection    0.246500 s  std 0.019851  cpu    0.2464 s    2.4 %
+  total        10.230570 s  std 0.051751  cpu   10.2292 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 2  schedule static
+N=1300000 D=500 threads=2
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.308618 s  std 0.076130  cpu    0.6166 s    4.9 %
+  zscore        0.320206 s  std 0.009837  cpu    0.6372 s    5.1 %
+  covariance    5.401885 s  std 0.136886  cpu   10.8055 s   86.6 %
+  power         0.000280 s  std 0.000193  cpu    0.0003 s    0.0 %
+  projection    0.143147 s  std 0.050383  cpu    0.2832 s    2.3 %
+  total         6.238911 s  std 0.071091  cpu   12.4767 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 4  schedule static
+N=1300000 D=500 threads=4
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.202567 s  std 0.001928  cpu    0.8025 s    6.6 %
+  zscore        0.209482 s  std 0.005322  cpu    0.8240 s    6.9 %
+  covariance    2.536007 s  std 0.058490  cpu   10.1401 s   83.2 %
+  power         0.000200 s  std 0.000169  cpu    0.0002 s    0.0 %
+  projection    0.096350 s  std 0.001403  cpu    0.3844 s    3.2 %
+  total         3.046950 s  std 0.057570  cpu   12.1669 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 8  schedule static
+N=1300000 D=500 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.165667 s  std 0.005235  cpu    1.2977 s    7.4 %
+  zscore        0.174621 s  std 0.002277  cpu    1.3765 s    7.8 %
+  covariance    1.809040 s  std 0.016893  cpu   14.4603 s   80.7 %
+  power         0.000228 s  std 0.000015  cpu    0.0002 s    0.0 %
+  projection    0.082165 s  std 0.001603  cpu    0.6474 s    3.7 %
+  total         2.241089 s  std 0.017469  cpu   17.8448 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 16  schedule static
+N=1300000 D=500 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.158912 s  std 0.008160  cpu    2.5149 s    7.6 %
+  zscore        0.182277 s  std 0.002532  cpu    2.7766 s    8.7 %
+  covariance    1.684981 s  std 0.016966  cpu   26.9735 s   80.4 %
+  power         0.000257 s  std 0.000902  cpu    0.0003 s    0.0 %
+  projection    0.073691 s  std 0.000962  cpu    1.1535 s    3.5 %
+  total         2.096817 s  std 0.022934  cpu   33.4278 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 32  schedule static
+N=1300000 D=500 threads=32
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.152457 s  std 0.004590  cpu    2.1694 s    6.4 %
+  zscore        0.178930 s  std 0.000620  cpu    2.6820 s    7.6 %
+  covariance    1.941629 s  std 0.014239  cpu   30.9874 s   82.0 %
+  power         0.018971 s  std 0.000688  cpu    0.0338 s    0.8 %
+  projection    0.074548 s  std 0.001722  cpu    1.0596 s    3.1 %
+  total         2.367144 s  std 0.015124  cpu   36.9225 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+
+=== 14:00:05  pipeline strong scaling on synthetic
+N=1000000 D=100 threads=16
+sequential   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.085942 s  std 0.001842  cpu    0.0859 s   17.7 %
+  zscore        0.066885 s  std 0.001066  cpu    0.0669 s   13.8 %
+  covariance    0.297031 s  std 0.008637  cpu    0.2950 s   61.2 %
+  power         0.000018 s  std 0.000002  cpu    0.0000 s    0.0 %
+  projection    0.035138 s  std 0.000557  cpu    0.0351 s    7.2 %
+  total         0.485197 s  std 0.008354  cpu    0.4850 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+-- threads 1  schedule static
+N=1000000 D=100 threads=1
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.103465 s  std 0.007766  cpu    0.1034 s   19.6 %
+  zscore        0.074791 s  std 0.005624  cpu    0.0748 s   14.2 %
+  covariance    0.305975 s  std 0.007013  cpu    0.3060 s   57.9 %
+  power         0.000028 s  std 0.000006  cpu    0.0000 s    0.0 %
+  projection    0.041580 s  std 0.003399  cpu    0.0416 s    7.9 %
+  total         0.528412 s  std 0.019984  cpu    0.5284 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+-- threads 2  schedule static
+N=1000000 D=100 threads=2
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.048590 s  std 0.002553  cpu    0.0966 s   16.8 %
+  zscore        0.046563 s  std 0.000584  cpu    0.0914 s   16.1 %
+  covariance    0.165280 s  std 0.008326  cpu    0.3333 s   57.3 %
+  power         0.000028 s  std 0.000002  cpu    0.0000 s    0.0 %
+  projection    0.020569 s  std 0.001657  cpu    0.0406 s    7.1 %
+  total         0.288499 s  std 0.009633  cpu    0.5771 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+-- threads 4  schedule static
+N=1000000 D=100 threads=4
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.032561 s  std 0.001243  cpu    0.1286 s   18.8 %
+  zscore        0.032118 s  std 0.003794  cpu    0.1281 s   18.6 %
+  covariance    0.092345 s  std 0.007524  cpu    0.3683 s   53.4 %
+  power         0.000049 s  std 0.000010  cpu    0.0000 s    0.0 %
+  projection    0.015020 s  std 0.000579  cpu    0.0622 s    8.7 %
+  total         0.172991 s  std 0.009818  cpu    0.7010 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+-- threads 8  schedule static
+N=1000000 D=100 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.027265 s  std 0.000111  cpu    0.2233 s   21.4 %
+  zscore        0.028696 s  std 0.000769  cpu    0.2247 s   22.5 %
+  covariance    0.057874 s  std 0.003757  cpu    0.4499 s   45.4 %
+  power         0.000060 s  std 0.000004  cpu    0.0001 s    0.0 %
+  projection    0.013485 s  std 0.000453  cpu    0.1255 s   10.6 %
+  total         0.127343 s  std 0.004665  cpu    1.0233 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+-- threads 16  schedule static
+N=1000000 D=100 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.041974 s  std 0.005408  cpu    0.6445 s   16.8 %
+  zscore        0.033517 s  std 0.004210  cpu    0.5094 s   13.4 %
+  covariance    0.053298 s  std 0.002779  cpu    0.8282 s   21.3 %
+  power         0.107968 s  std 0.074688  cpu    1.7249 s   43.2 %
+  projection    0.015800 s  std 0.005394  cpu    0.2559 s    6.3 %
+  total         0.250056 s  std 0.074160  cpu    4.0270 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+-- threads 32  schedule static
+N=1000000 D=100 threads=32
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.025842 s  std 0.000553  cpu    0.3064 s   19.1 %
+  zscore        0.027837 s  std 0.000132  cpu    0.3810 s   20.6 %
+  covariance    0.049463 s  std 0.003399  cpu    0.7806 s   36.5 %
+  power         0.020086 s  std 0.001639  cpu    0.0337 s   14.8 %
+  projection    0.012507 s  std 0.000285  cpu    0.1617 s    9.2 %
+  total         0.135385 s  std 0.004711  cpu    1.6641 s
+  lambda1 = 8.242309055188   15 iterations   last change 6.6e-13
+
+=== 14:00:19  pipeline strong scaling on the ESA data (z-score in place)
+N=14728320 D=76 threads=16  (z-score in place, X reloaded before each run)
+sequential   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.964948 s  std 0.546629  cpu    0.9600 s   21.7 %
+  zscore        0.528676 s  std 0.022128  cpu    0.5281 s   11.9 %
+  covariance    2.552215 s  std 0.021125  cpu    2.5505 s   57.4 %
+  power         0.000067 s  std 0.000006  cpu    0.0001 s    0.0 %
+  projection    0.404762 s  std 0.007521  cpu    0.4047 s    9.1 %
+  total         4.450068 s  std 0.566655  cpu    4.4448 s
+  lambda1 = 21.681829358786   104 iterations   last change 9.1e-13
+-- threads 1
+N=14728320 D=76 threads=1  (z-score in place, X reloaded before each run)
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    1.059674 s  std 0.266487  cpu    1.0537 s   22.8 %
+  zscore        0.530677 s  std 0.003036  cpu    0.5307 s   11.4 %
+  covariance    2.631924 s  std 0.009479  cpu    2.6313 s   56.6 %
+  power         0.000114 s  std 0.000022  cpu    0.0001 s    0.0 %
+  projection    0.422981 s  std 0.017731  cpu    0.4230 s    9.1 %
+  total         4.651608 s  std 0.289140  cpu    4.6450 s
+  lambda1 = 21.681829358786   104 iterations   last change 9.1e-13
+-- threads 2
+N=14728320 D=76 threads=2  (z-score in place, X reloaded before each run)
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.550279 s  std 0.038013  cpu    1.0883 s   21.6 %
+  zscore        0.358414 s  std 0.005803  cpu    0.7184 s   14.0 %
+  covariance    1.388562 s  std 0.014922  cpu    2.7765 s   54.4 %
+  power         0.000119 s  std 0.000005  cpu    0.0001 s    0.0 %
+  projection    0.234376 s  std 0.019469  cpu    0.4664 s    9.2 %
+  total         2.551168 s  std 0.060566  cpu    5.0862 s
+  lambda1 = 21.681829358825   104 iterations   last change 9.1e-13
+-- threads 4
+N=14728320 D=76 threads=4  (z-score in place, X reloaded before each run)
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.346796 s  std 0.211687  cpu    1.3771 s   21.9 %
+  zscore        0.316328 s  std 0.016715  cpu    1.2582 s   20.0 %
+  covariance    0.758044 s  std 0.032399  cpu    3.0357 s   47.9 %
+  power         0.000174 s  std 0.000010  cpu    0.0002 s    0.0 %
+  projection    0.174733 s  std 0.016229  cpu    0.7029 s   11.0 %
+  total         1.583067 s  std 0.247361  cpu    6.3189 s
+  lambda1 = 21.681829358796   104 iterations   last change 9.1e-13
+-- threads 8
+N=14728320 D=76 threads=8  (z-score in place, X reloaded before each run)
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.287571 s  std 0.006202  cpu    2.2726 s   22.7 %
+  zscore        0.301105 s  std 0.003138  cpu    2.3674 s   23.8 %
+  covariance    0.524319 s  std 0.035332  cpu    4.1821 s   41.5 %
+  power         0.000272 s  std 0.000048  cpu    0.0003 s    0.0 %
+  projection    0.148356 s  std 0.017275  cpu    1.1718 s   11.7 %
+  total         1.264547 s  std 0.055076  cpu    9.9976 s
+  lambda1 = 21.681829358804   104 iterations   last change 9.1e-13
+-- threads 16
+N=14728320 D=76 threads=16  (z-score in place, X reloaded before each run)
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.289278 s  std 0.010176  cpu    4.2571 s   21.4 %
+  zscore        0.297300 s  std 0.005044  cpu    4.5193 s   22.0 %
+  covariance    0.452417 s  std 0.017355  cpu    7.2321 s   33.5 %
+  power         0.199085 s  std 0.132070  cpu    3.1976 s   14.7 %
+  projection    0.145243 s  std 0.006858  cpu    2.2287 s   10.8 %
+  total         1.350179 s  std 0.147093  cpu   21.0380 s
+  lambda1 = 21.681829358806   104 iterations   last change 9.1e-13
+-- threads 32
+N=14728320 D=76 threads=32  (z-score in place, X reloaded before each run)
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.256993 s  std 0.007012  cpu    3.7837 s   20.6 %
+  zscore        0.286875 s  std 0.003585  cpu    4.3497 s   23.0 %
+  covariance    0.434936 s  std 0.011217  cpu    6.9137 s   34.8 %
+  power         0.122967 s  std 0.006049  cpu    0.2154 s    9.9 %
+  projection    0.133842 s  std 0.001359  cpu    1.9376 s   10.7 %
+  total         1.248149 s  std 0.014214  cpu   17.2152 s
+  lambda1 = 21.681829358805   104 iterations   last change 9.1e-13
+
+=== 14:03:51  pipeline without SIMD (build-novec) on synthetic_n1300k_d500
+N=1300000 D=500 threads=16
+sequential   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    1.010897 s  std 0.120403  cpu    1.0104 s    4.5 %
+  zscore        0.476664 s  std 0.007847  cpu    0.4767 s    2.1 %
+  covariance   20.610966 s  std 0.239798  cpu   20.6105 s   90.9 %
+  power         0.001736 s  std 0.000033  cpu    0.0017 s    0.0 %
+  projection    0.365576 s  std 0.005762  cpu    0.3656 s    1.6 %
+  total        22.665557 s  std 0.233913  cpu   22.6629 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 1  schedule static
+N=1300000 D=500 threads=1
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.998992 s  std 0.067855  cpu    0.9989 s    4.4 %
+  zscore        0.477653 s  std 0.003193  cpu    0.4776 s    2.1 %
+  covariance   20.702606 s  std 0.125566  cpu   20.7001 s   91.8 %
+  power         0.001706 s  std 0.000076  cpu    0.0017 s    0.0 %
+  projection    0.360763 s  std 0.002769  cpu    0.3608 s    1.6 %
+  total        22.551817 s  std 0.179320  cpu   22.5490 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 2  schedule static
+N=1300000 D=500 threads=2
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.515250 s  std 0.036171  cpu    1.0313 s    4.3 %
+  zscore        0.326069 s  std 0.004706  cpu    0.6501 s    2.7 %
+  covariance   10.853353 s  std 0.090591  cpu   21.7085 s   91.4 %
+  power         0.000935 s  std 0.000032  cpu    0.0009 s    0.0 %
+  projection    0.188176 s  std 0.053974  cpu    0.3762 s    1.6 %
+  total        11.877441 s  std 0.100578  cpu   23.7569 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 4  schedule static
+N=1300000 D=500 threads=4
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.342235 s  std 0.016693  cpu    1.2980 s    5.1 %
+  zscore        0.238198 s  std 0.005029  cpu    0.9514 s    3.5 %
+  covariance    6.081564 s  std 0.059329  cpu   24.3305 s   90.1 %
+  power         0.000643 s  std 0.000107  cpu    0.0008 s    0.0 %
+  projection    0.108405 s  std 0.012157  cpu    0.4323 s    1.6 %
+  total         6.747891 s  std 0.056668  cpu   26.9107 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 8  schedule static
+N=1300000 D=500 threads=8
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.228102 s  std 0.004650  cpu    1.7759 s    5.0 %
+  zscore        0.178856 s  std 0.001361  cpu    1.4166 s    3.9 %
+  covariance    4.084901 s  std 0.034884  cpu   32.6718 s   89.1 %
+  power         0.000546 s  std 0.000042  cpu    0.0006 s    0.0 %
+  projection    0.083479 s  std 0.003338  cpu    0.6706 s    1.8 %
+  total         4.582345 s  std 0.038025  cpu   36.5850 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+-- threads 16  schedule static
+N=1300000 D=500 threads=16
+parallel   (median of 5 runs; std; CPU time of all threads; % of total; speedup vs sequential)
+  statistics    0.188978 s  std 0.011223  cpu    2.9662 s    4.7 %
+  zscore        0.186319 s  std 0.002036  cpu    2.7980 s    4.7 %
+  covariance    3.483282 s  std 0.012631  cpu   55.6890 s   87.3 %
+  power         0.056448 s  std 0.048412  cpu    0.8962 s    1.4 %
+  projection    0.083894 s  std 0.000576  cpu    1.2649 s    2.1 %
+  total         3.988740 s  std 0.053716  cpu   63.5504 s
+  lambda1 = 8.837715498762   16 iterations   last change 1.2e-13
+
+=== 14:11:24  reduction strategies, false sharing and locks (column sums)
+-- threads 1  schedule static
+N=1000000 D=100 threads=1 schedule=static,0
+seq                median 0.0348 s  mean 0.0368 +- 0.0052 s (95% CI)  std 0.0042 s  min 0.0339 s  max 0.0441 s  cpu 0.0348 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0334 s  mean 0.0334 +- 0.0003 s (95% CI)  std 0.0003 s  min 0.0331 s  max 0.0337 s  cpu 0.0334 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+local_critical     median 0.0340 s  mean 0.0342 +- 0.0007 s (95% CI)  std 0.0006 s  min 0.0337 s  max 0.0352 s  cpu 0.0340 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+local_atomic       median 0.0341 s  mean 0.0348 +- 0.0024 s (95% CI)  std 0.0019 s  min 0.0335 s  max 0.0382 s  cpu 0.0341 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+lock_coarse        median 0.0339 s  mean 0.0339 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.0333 s  max 0.0346 s  cpu 0.0339 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+lock_fine          median 0.0336 s  mean 0.0337 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.0332 s  max 0.0344 s  cpu 0.0336 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+atomic_every       median 0.4066 s  mean 0.4079 +- 0.0038 s (95% CI)  std 0.0031 s  min 0.4062 s  max 0.4134 s  cpu 0.4066 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+lock_every         median 0.9730 s  mean 0.9769 +- 0.0242 s (95% CI)  std 0.0195 s  min 0.9598 s  max 1.0091 s  cpu 0.9648 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+shared_interleaved median 0.0343 s  mean 0.0346 +- 0.0011 s (95% CI)  std 0.0009 s  min 0.0340 s  max 0.0362 s  cpu 0.0343 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+shared_packed      median 0.0342 s  mean 0.0342 +- 0.0003 s (95% CI)  std 0.0002 s  min 0.0339 s  max 0.0344 s  cpu 0.0342 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+shared_padded      median 0.0342 s  mean 0.0344 +- 0.0005 s (95% CI)  std 0.0004 s  min 0.0340 s  max 0.0349 s  cpu 0.0342 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+-- threads 2  schedule static
+N=1000000 D=100 threads=2 schedule=static,0
+seq                median 0.0344 s  mean 0.0348 +- 0.0011 s (95% CI)  std 0.0009 s  min 0.0337 s  max 0.0360 s  cpu 0.0345 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0189 s  mean 0.0190 +- 0.0002 s (95% CI)  std 0.0002 s  min 0.0188 s  max 0.0193 s  cpu 0.0389 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+local_critical     median 0.0204 s  mean 0.0212 +- 0.0023 s (95% CI)  std 0.0018 s  min 0.0193 s  max 0.0234 s  cpu 0.0404 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+local_atomic       median 0.0200 s  mean 0.0201 +- 0.0012 s (95% CI)  std 0.0010 s  min 0.0188 s  max 0.0215 s  cpu 0.0400 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+lock_coarse        median 0.0187 s  mean 0.0187 +- 0.0002 s (95% CI)  std 0.0002 s  min 0.0186 s  max 0.0189 s  cpu 0.0386 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+lock_fine          median 0.0189 s  mean 0.0194 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.0187 s  max 0.0216 s  cpu 0.0387 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+atomic_every       median 0.9170 s  mean 0.9454 +- 0.0521 s (95% CI)  std 0.0420 s  min 0.9114 s  max 0.9983 s  cpu 1.8328 s  (5 runs)
+                   max relative difference vs sequential 9.47e-14
+lock_every         median 1.7974 s  mean 1.8002 +- 0.0997 s (95% CI)  std 0.0803 s  min 1.6855 s  max 1.8839 s  cpu 3.5972 s  (5 runs)
+                   max relative difference vs sequential 9.60e-14
+shared_interleaved median 0.0700 s  mean 0.0811 +- 0.0579 s (95% CI)  std 0.0466 s  min 0.0319 s  max 0.1475 s  cpu 0.1420 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+shared_packed      median 0.0234 s  mean 0.0237 +- 0.0011 s (95% CI)  std 0.0009 s  min 0.0227 s  max 0.0250 s  cpu 0.0474 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+shared_padded      median 0.0203 s  mean 0.0209 +- 0.0014 s (95% CI)  std 0.0011 s  min 0.0199 s  max 0.0226 s  cpu 0.0403 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+-- threads 4  schedule static
+N=1000000 D=100 threads=4 schedule=static,0
+seq                median 0.0344 s  mean 0.0344 +- 0.0005 s (95% CI)  std 0.0004 s  min 0.0341 s  max 0.0351 s  cpu 0.0344 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0143 s  mean 0.0144 +- 0.0007 s (95% CI)  std 0.0006 s  min 0.0138 s  max 0.0153 s  cpu 0.0619 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+local_critical     median 0.0141 s  mean 0.0145 +- 0.0008 s (95% CI)  std 0.0007 s  min 0.0140 s  max 0.0153 s  cpu 0.0620 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+local_atomic       median 0.0147 s  mean 0.0148 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.0142 s  max 0.0155 s  cpu 0.0627 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+lock_coarse        median 0.0144 s  mean 0.0147 +- 0.0009 s (95% CI)  std 0.0008 s  min 0.0140 s  max 0.0160 s  cpu 0.0620 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+lock_fine          median 0.0148 s  mean 0.0150 +- 0.0012 s (95% CI)  std 0.0010 s  min 0.0139 s  max 0.0164 s  cpu 0.0622 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+atomic_every       median 1.1207 s  mean 1.1208 +- 0.0210 s (95% CI)  std 0.0169 s  min 1.0957 s  max 1.1417 s  cpu 4.4793 s  (5 runs)
+                   max relative difference vs sequential 8.90e-14
+lock_every         median 2.9052 s  mean 2.9024 +- 0.0267 s (95% CI)  std 0.0215 s  min 2.8717 s  max 2.9226 s  cpu 11.6160 s  (5 runs)
+                   max relative difference vs sequential 8.92e-14
+shared_interleaved median 0.3304 s  mean 0.3276 +- 0.0087 s (95% CI)  std 0.0070 s  min 0.3165 s  max 0.3342 s  cpu 1.3264 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+shared_packed      median 0.0171 s  mean 0.0169 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.0153 s  max 0.0184 s  cpu 0.0642 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+shared_padded      median 0.0155 s  mean 0.0152 +- 0.0008 s (95% CI)  std 0.0006 s  min 0.0144 s  max 0.0159 s  cpu 0.0635 s  (5 runs)
+                   max relative difference vs sequential 9.96e-14
+-- threads 8  schedule static
+N=1000000 D=100 threads=8 schedule=static,0
+seq                median 0.0352 s  mean 0.0349 +- 0.0010 s (95% CI)  std 0.0008 s  min 0.0338 s  max 0.0357 s  cpu 0.0352 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0128 s  mean 0.0127 +- 0.0003 s (95% CI)  std 0.0003 s  min 0.0123 s  max 0.0129 s  cpu 0.0968 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+local_critical     median 0.0130 s  mean 0.0131 +- 0.0002 s (95% CI)  std 0.0002 s  min 0.0128 s  max 0.0133 s  cpu 0.0972 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+local_atomic       median 0.0131 s  mean 0.0130 +- 0.0003 s (95% CI)  std 0.0002 s  min 0.0128 s  max 0.0133 s  cpu 0.0972 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+lock_coarse        median 0.0128 s  mean 0.0128 +- 0.0003 s (95% CI)  std 0.0002 s  min 0.0124 s  max 0.0130 s  cpu 0.0968 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+lock_fine          median 0.0131 s  mean 0.0131 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.0125 s  max 0.0137 s  cpu 0.0974 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+atomic_every       median 0.9538 s  mean 0.9545 +- 0.0072 s (95% CI)  std 0.0058 s  min 0.9469 s  max 0.9630 s  cpu 7.5022 s  (5 runs)
+                   max relative difference vs sequential 8.45e-14
+lock_every         median 1.7074 s  mean 1.7086 +- 0.0130 s (95% CI)  std 0.0105 s  min 1.6975 s  max 1.7206 s  cpu 13.6587 s  (5 runs)
+                   max relative difference vs sequential 8.97e-14
+shared_interleaved median 0.3824 s  mean 0.3828 +- 0.0048 s (95% CI)  std 0.0038 s  min 0.3786 s  max 0.3869 s  cpu 3.0424 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+shared_packed      median 0.0134 s  mean 0.0132 +- 0.0004 s (95% CI)  std 0.0003 s  min 0.0126 s  max 0.0134 s  cpu 0.0974 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+shared_padded      median 0.0134 s  mean 0.0139 +- 0.0013 s (95% CI)  std 0.0010 s  min 0.0131 s  max 0.0152 s  cpu 0.1250 s  (5 runs)
+                   max relative difference vs sequential 8.37e-14
+-- threads 16  schedule static
+N=1000000 D=100 threads=16 schedule=static,0
+seq                median 0.0338 s  mean 0.0338 +- 0.0005 s (95% CI)  std 0.0004 s  min 0.0334 s  max 0.0344 s  cpu 0.0338 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0137 s  mean 0.0135 +- 0.0011 s (95% CI)  std 0.0009 s  min 0.0121 s  max 0.0144 s  cpu 0.1956 s  (5 runs)
+                   max relative difference vs sequential 8.52e-14
+local_critical     median 0.0143 s  mean 0.0150 +- 0.0038 s (95% CI)  std 0.0030 s  min 0.0122 s  max 0.0197 s  cpu 0.2526 s  (5 runs)
+                   max relative difference vs sequential 8.52e-14
+local_atomic       median 0.0134 s  mean 0.0136 +- 0.0010 s (95% CI)  std 0.0008 s  min 0.0128 s  max 0.0149 s  cpu 0.1970 s  (5 runs)
+                   max relative difference vs sequential 8.50e-14
+lock_coarse        median 0.0127 s  mean 0.0136 +- 0.0024 s (95% CI)  std 0.0019 s  min 0.0120 s  max 0.0166 s  cpu 0.1961 s  (5 runs)
+                   max relative difference vs sequential 8.52e-14
+lock_fine          median 0.0143 s  mean 0.0143 +- 0.0018 s (95% CI)  std 0.0014 s  min 0.0129 s  max 0.0161 s  cpu 0.1978 s  (5 runs)
+                   max relative difference vs sequential 8.54e-14
+atomic_every       median 0.9469 s  mean 0.9462 +- 0.0135 s (95% CI)  std 0.0109 s  min 0.9295 s  max 0.9565 s  cpu 13.4540 s  (5 runs)
+                   max relative difference vs sequential 8.49e-14
+lock_every         median 1.7341 s  mean 1.7383 +- 0.0247 s (95% CI)  std 0.0199 s  min 1.7122 s  max 1.7662 s  cpu 26.1749 s  (5 runs)
+                   max relative difference vs sequential 8.62e-14
+shared_interleaved median 0.2321 s  mean 0.2276 +- 0.0107 s (95% CI)  std 0.0086 s  min 0.2172 s  max 0.2351 s  cpu 3.5927 s  (5 runs)
+                   max relative difference vs sequential 8.50e-14
+shared_packed      median 0.0141 s  mean 0.0141 +- 0.0007 s (95% CI)  std 0.0005 s  min 0.0136 s  max 0.0150 s  cpu 0.2479 s  (5 runs)
+                   max relative difference vs sequential 8.50e-14
+shared_padded      median 0.0134 s  mean 0.0129 +- 0.0009 s (95% CI)  std 0.0007 s  min 0.0120 s  max 0.0134 s  cpu 0.1927 s  (5 runs)
+                   max relative difference vs sequential 8.50e-14
+-- threads 32  schedule static
+N=1000000 D=100 threads=32 schedule=static,0
+seq                median 0.0340 s  mean 0.0339 +- 0.0004 s (95% CI)  std 0.0003 s  min 0.0335 s  max 0.0343 s  cpu 0.0340 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0123 s  mean 0.0125 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.0121 s  max 0.0134 s  cpu 0.1449 s  (5 runs)
+                   max relative difference vs sequential 8.50e-14
+local_critical     median 0.0122 s  mean 0.0123 +- 0.0003 s (95% CI)  std 0.0003 s  min 0.0120 s  max 0.0127 s  cpu 0.1451 s  (5 runs)
+                   max relative difference vs sequential 8.49e-14
+local_atomic       median 0.0122 s  mean 0.0122 +- 0.0002 s (95% CI)  std 0.0002 s  min 0.0120 s  max 0.0124 s  cpu 0.1608 s  (5 runs)
+                   max relative difference vs sequential 8.52e-14
+lock_coarse        median 0.0123 s  mean 0.0123 +- 0.0003 s (95% CI)  std 0.0002 s  min 0.0119 s  max 0.0125 s  cpu 0.1636 s  (5 runs)
+                   max relative difference vs sequential 8.50e-14
+lock_fine          median 0.0123 s  mean 0.0123 +- 0.0003 s (95% CI)  std 0.0002 s  min 0.0119 s  max 0.0125 s  cpu 0.1514 s  (5 runs)
+                   max relative difference vs sequential 8.49e-14
+atomic_every       median 0.9156 s  mean 0.9145 +- 0.0026 s (95% CI)  std 0.0021 s  min 0.9121 s  max 0.9165 s  cpu 13.5821 s  (5 runs)
+                   max relative difference vs sequential 9.22e-14
+lock_every         median 1.2637 s  mean 1.2677 +- 0.0254 s (95% CI)  std 0.0205 s  min 1.2492 s  max 1.2983 s  cpu 16.6437 s  (5 runs)
+                   max relative difference vs sequential 9.79e-14
+shared_interleaved median 0.1215 s  mean 0.1219 +- 0.0038 s (95% CI)  std 0.0031 s  min 0.1180 s  max 0.1260 s  cpu 1.6867 s  (5 runs)
+                   max relative difference vs sequential 8.49e-14
+shared_packed      median 0.0120 s  mean 0.0121 +- 0.0004 s (95% CI)  std 0.0003 s  min 0.0117 s  max 0.0125 s  cpu 0.1548 s  (5 runs)
+                   max relative difference vs sequential 8.49e-14
+shared_padded      median 0.0119 s  mean 0.0119 +- 0.0001 s (95% CI)  std 0.0001 s  min 0.0118 s  max 0.0121 s  cpu 0.1559 s  (5 runs)
+                   max relative difference vs sequential 8.49e-14
+-- threads 1  schedule static
+N=1300000 D=500 threads=1 schedule=static,0
+seq                median 0.2378 s  mean 0.2396 +- 0.0072 s (95% CI)  std 0.0058 s  min 0.2355 s  max 0.2498 s  cpu 0.2378 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.2032 s  mean 0.2027 +- 0.0014 s (95% CI)  std 0.0011 s  min 0.2012 s  max 0.2038 s  cpu 0.2032 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+local_critical     median 0.2038 s  mean 0.2037 +- 0.0011 s (95% CI)  std 0.0009 s  min 0.2023 s  max 0.2047 s  cpu 0.2038 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+local_atomic       median 0.2034 s  mean 0.2034 +- 0.0011 s (95% CI)  std 0.0009 s  min 0.2025 s  max 0.2047 s  cpu 0.2034 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+lock_coarse        median 0.1975 s  mean 0.1968 +- 0.0014 s (95% CI)  std 0.0012 s  min 0.1950 s  max 0.1977 s  cpu 0.1975 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+lock_fine          median 0.1970 s  mean 0.2031 +- 0.0170 s (95% CI)  std 0.0137 s  min 0.1965 s  max 0.2277 s  cpu 0.1969 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+shared_interleaved median 0.2146 s  mean 0.2135 +- 0.0033 s (95% CI)  std 0.0027 s  min 0.2090 s  max 0.2155 s  cpu 0.2146 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+shared_packed      median 0.2182 s  mean 0.2180 +- 0.0029 s (95% CI)  std 0.0023 s  min 0.2145 s  max 0.2206 s  cpu 0.2182 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+shared_padded      median 0.2135 s  mean 0.2136 +- 0.0023 s (95% CI)  std 0.0018 s  min 0.2114 s  max 0.2157 s  cpu 0.2135 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+-- threads 2  schedule static
+N=1300000 D=500 threads=2 schedule=static,0
+seq                median 0.2146 s  mean 0.2130 +- 0.0033 s (95% CI)  std 0.0027 s  min 0.2096 s  max 0.2155 s  cpu 0.2146 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.1115 s  mean 0.1107 +- 0.0053 s (95% CI)  std 0.0043 s  min 0.1052 s  max 0.1168 s  cpu 0.2235 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+local_critical     median 0.1159 s  mean 0.1154 +- 0.0071 s (95% CI)  std 0.0057 s  min 0.1099 s  max 0.1240 s  cpu 0.2319 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+local_atomic       median 0.1083 s  mean 0.1096 +- 0.0052 s (95% CI)  std 0.0042 s  min 0.1059 s  max 0.1166 s  cpu 0.2163 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+lock_coarse        median 0.1149 s  mean 0.1159 +- 0.0084 s (95% CI)  std 0.0068 s  min 0.1063 s  max 0.1232 s  cpu 0.2309 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+lock_fine          median 0.1076 s  mean 0.1082 +- 0.0034 s (95% CI)  std 0.0027 s  min 0.1051 s  max 0.1115 s  cpu 0.2156 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+shared_interleaved median 0.3548 s  mean 0.3537 +- 0.0249 s (95% CI)  std 0.0201 s  min 0.3232 s  max 0.3755 s  cpu 0.7108 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+shared_packed      median 0.1252 s  mean 0.1274 +- 0.0077 s (95% CI)  std 0.0062 s  min 0.1211 s  max 0.1369 s  cpu 0.2492 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+shared_padded      median 0.1225 s  mean 0.1252 +- 0.0060 s (95% CI)  std 0.0048 s  min 0.1209 s  max 0.1311 s  cpu 0.2456 s  (5 runs)
+                   max relative difference vs sequential 8.59e-14
+-- threads 4  schedule static
+N=1300000 D=500 threads=4 schedule=static,0
+seq                median 0.2174 s  mean 0.2192 +- 0.0084 s (95% CI)  std 0.0068 s  min 0.2134 s  max 0.2309 s  cpu 0.2174 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0931 s  mean 0.0924 +- 0.0034 s (95% CI)  std 0.0028 s  min 0.0887 s  max 0.0959 s  cpu 0.3647 s  (5 runs)
+                   max relative difference vs sequential 9.05e-14
+local_critical     median 0.0878 s  mean 0.0887 +- 0.0039 s (95% CI)  std 0.0032 s  min 0.0851 s  max 0.0924 s  cpu 0.3518 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+local_atomic       median 0.0910 s  mean 0.0914 +- 0.0037 s (95% CI)  std 0.0030 s  min 0.0885 s  max 0.0952 s  cpu 0.3639 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+lock_coarse        median 0.0906 s  mean 0.0913 +- 0.0043 s (95% CI)  std 0.0035 s  min 0.0876 s  max 0.0962 s  cpu 0.3528 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+lock_fine          median 0.0908 s  mean 0.0905 +- 0.0018 s (95% CI)  std 0.0015 s  min 0.0888 s  max 0.0919 s  cpu 0.3609 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+shared_interleaved median 1.5664 s  mean 1.5973 +- 0.0843 s (95% CI)  std 0.0679 s  min 1.5207 s  max 1.6759 s  cpu 6.2704 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+shared_packed      median 0.0903 s  mean 0.0906 +- 0.0020 s (95% CI)  std 0.0016 s  min 0.0888 s  max 0.0927 s  cpu 0.3654 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+shared_padded      median 0.0942 s  mean 0.0937 +- 0.0047 s (95% CI)  std 0.0038 s  min 0.0897 s  max 0.0989 s  cpu 0.3699 s  (5 runs)
+                   max relative difference vs sequential 9.07e-14
+-- threads 8  schedule static
+N=1300000 D=500 threads=8 schedule=static,0
+seq                median 0.2175 s  mean 0.2180 +- 0.0016 s (95% CI)  std 0.0013 s  min 0.2164 s  max 0.2194 s  cpu 0.2175 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0806 s  mean 0.0806 +- 0.0034 s (95% CI)  std 0.0027 s  min 0.0774 s  max 0.0847 s  cpu 0.6377 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+local_critical     median 0.0799 s  mean 0.0798 +- 0.0017 s (95% CI)  std 0.0014 s  min 0.0779 s  max 0.0812 s  cpu 0.6265 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+local_atomic       median 0.0801 s  mean 0.0798 +- 0.0008 s (95% CI)  std 0.0006 s  min 0.0787 s  max 0.0803 s  cpu 0.6323 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+lock_coarse        median 0.0803 s  mean 0.0806 +- 0.0014 s (95% CI)  std 0.0011 s  min 0.0792 s  max 0.0821 s  cpu 0.6304 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+lock_fine          median 0.0800 s  mean 0.0822 +- 0.0067 s (95% CI)  std 0.0054 s  min 0.0788 s  max 0.0918 s  cpu 0.6307 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+shared_interleaved median 1.7442 s  mean 1.7415 +- 0.0920 s (95% CI)  std 0.0741 s  min 1.6477 s  max 1.8371 s  cpu 13.8685 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+shared_packed      median 0.0830 s  mean 0.0832 +- 0.0017 s (95% CI)  std 0.0013 s  min 0.0820 s  max 0.0854 s  cpu 0.6580 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+shared_padded      median 0.0802 s  mean 0.0805 +- 0.0025 s (95% CI)  std 0.0020 s  min 0.0786 s  max 0.0837 s  cpu 0.6374 s  (5 runs)
+                   max relative difference vs sequential 8.72e-14
+-- threads 16  schedule static
+N=1300000 D=500 threads=16 schedule=static,0
+seq                median 0.2186 s  mean 0.2184 +- 0.0021 s (95% CI)  std 0.0017 s  min 0.2157 s  max 0.2202 s  cpu 0.2186 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0844 s  mean 0.0840 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.0821 s  max 0.0850 s  cpu 1.3215 s  (5 runs)
+                   max relative difference vs sequential 8.70e-14
+local_critical     median 0.0844 s  mean 0.0845 +- 0.0022 s (95% CI)  std 0.0017 s  min 0.0818 s  max 0.0866 s  cpu 1.3257 s  (5 runs)
+                   max relative difference vs sequential 8.68e-14
+local_atomic       median 0.0838 s  mean 0.0842 +- 0.0045 s (95% CI)  std 0.0036 s  min 0.0791 s  max 0.0880 s  cpu 1.3206 s  (5 runs)
+                   max relative difference vs sequential 8.68e-14
+lock_coarse        median 0.0857 s  mean 0.0862 +- 0.0020 s (95% CI)  std 0.0017 s  min 0.0843 s  max 0.0880 s  cpu 1.3682 s  (5 runs)
+                   max relative difference vs sequential 8.70e-14
+lock_fine          median 0.0882 s  mean 0.0875 +- 0.0018 s (95% CI)  std 0.0014 s  min 0.0853 s  max 0.0888 s  cpu 1.3565 s  (5 runs)
+                   max relative difference vs sequential 8.70e-14
+shared_interleaved median 0.9319 s  mean 0.9328 +- 0.0201 s (95% CI)  std 0.0162 s  min 0.9162 s  max 0.9502 s  cpu 13.4121 s  (5 runs)
+                   max relative difference vs sequential 8.68e-14
+shared_packed      median 0.0819 s  mean 0.0828 +- 0.0022 s (95% CI)  std 0.0018 s  min 0.0812 s  max 0.0849 s  cpu 1.3296 s  (5 runs)
+                   max relative difference vs sequential 8.68e-14
+shared_padded      median 0.0849 s  mean 0.0852 +- 0.0028 s (95% CI)  std 0.0023 s  min 0.0822 s  max 0.0881 s  cpu 1.3325 s  (5 runs)
+                   max relative difference vs sequential 8.68e-14
+-- threads 32  schedule static
+N=1300000 D=500 threads=32 schedule=static,0
+seq                median 0.2143 s  mean 0.2144 +- 0.0024 s (95% CI)  std 0.0019 s  min 0.2120 s  max 0.2171 s  cpu 0.2143 s  (5 runs)
+                   max relative difference vs sequential 0.00e+00
+reduction          median 0.0780 s  mean 0.0784 +- 0.0009 s (95% CI)  std 0.0007 s  min 0.0777 s  max 0.0792 s  cpu 1.1416 s  (5 runs)
+                   max relative difference vs sequential 8.77e-14
+local_critical     median 0.0772 s  mean 0.0769 +- 0.0016 s (95% CI)  std 0.0013 s  min 0.0747 s  max 0.0781 s  cpu 1.1236 s  (5 runs)
+                   max relative difference vs sequential 8.79e-14
+local_atomic       median 0.0754 s  mean 0.0752 +- 0.0003 s (95% CI)  std 0.0003 s  min 0.0748 s  max 0.0755 s  cpu 1.1161 s  (5 runs)
+                   max relative difference vs sequential 8.79e-14
+lock_coarse        median 0.0753 s  mean 0.0754 +- 0.0013 s (95% CI)  std 0.0010 s  min 0.0744 s  max 0.0768 s  cpu 1.1061 s  (5 runs)
+                   max relative difference vs sequential 8.75e-14
+lock_fine          median 0.0756 s  mean 0.0757 +- 0.0013 s (95% CI)  std 0.0010 s  min 0.0744 s  max 0.0773 s  cpu 1.1151 s  (5 runs)
+                   max relative difference vs sequential 8.79e-14
+shared_interleaved median 0.4788 s  mean 0.4828 +- 0.0105 s (95% CI)  std 0.0084 s  min 0.4753 s  max 0.4952 s  cpu 7.2933 s  (5 runs)
+                   max relative difference vs sequential 8.77e-14
+shared_packed      median 0.0808 s  mean 0.0809 +- 0.0008 s (95% CI)  std 0.0006 s  min 0.0801 s  max 0.0818 s  cpu 1.1960 s  (5 runs)
+                   max relative difference vs sequential 8.77e-14
+shared_padded      median 0.0823 s  mean 0.0822 +- 0.0022 s (95% CI)  std 0.0018 s  min 0.0798 s  max 0.0848 s  cpu 1.1839 s  (5 runs)
+                   max relative difference vs sequential 8.77e-14
+
+=== 14:15:05  covariance: critical vs reduction vs atomic vs by columns
+N=1300000 D=500 threads=1 schedule=dynamic,1  (325.7 GFLOP per covariance)
+blocked_seq        median 9.0174 s  mean 9.0169 +- 0.0582 s (95% CI)  std 0.0469 s  min 8.9429 s  max 9.0711 s  cpu 9.0141 s  (5 runs)
+                   36.11 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 1  schedule dynamic,8
+N=1300000 D=500 threads=1 schedule=dynamic,8  (325.7 GFLOP per covariance)
+par_critical       median 8.9292 s  mean 8.8819 +- 0.1408 s (95% CI)  std 0.1134 s  min 8.6922 s  max 8.9667 s  cpu 8.9289 s  (5 runs)
+                   36.47 GFLOP/s   max |C - blocked_seq| 0.0e+00
+par_reduction      median 9.1559 s  mean 9.1444 +- 0.0384 s (95% CI)  std 0.0309 s  min 9.0895 s  max 9.1624 s  cpu 9.1556 s  (5 runs)
+                   35.57 GFLOP/s   max |C - blocked_seq| 0.0e+00
+par_cols           median 13.5635 s  mean 13.5632 +- 0.0580 s (95% CI)  std 0.0467 s  min 13.5083 s  max 13.6118 s  cpu 13.5631 s  (5 runs)
+                   24.01 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 2  schedule dynamic,8
+N=1300000 D=500 threads=2 schedule=dynamic,8  (325.7 GFLOP per covariance)
+par_critical       median 4.9812 s  mean 4.9437 +- 0.1542 s (95% CI)  std 0.1242 s  min 4.7711 s  max 5.0897 s  cpu 9.9610 s  (5 runs)
+                   65.38 GFLOP/s   max |C - blocked_seq| 1.3e-13
+par_reduction      median 4.8993 s  mean 4.9022 +- 0.1670 s (95% CI)  std 0.1345 s  min 4.7547 s  max 5.0433 s  cpu 9.7992 s  (5 runs)
+                   66.47 GFLOP/s   max |C - blocked_seq| 1.4e-13
+par_cols           median 7.5292 s  mean 7.4974 +- 0.1016 s (95% CI)  std 0.0818 s  min 7.3515 s  max 7.5404 s  cpu 15.0568 s  (5 runs)
+                   43.25 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 4  schedule dynamic,8
+N=1300000 D=500 threads=4 schedule=dynamic,8  (325.7 GFLOP per covariance)
+par_critical       median 2.7205 s  mean 2.7102 +- 0.0636 s (95% CI)  std 0.0512 s  min 2.6426 s  max 2.7804 s  cpu 10.8920 s  (5 runs)
+                   119.70 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_reduction      median 2.6914 s  mean 2.6900 +- 0.0291 s (95% CI)  std 0.0234 s  min 2.6647 s  max 2.7183 s  cpu 10.7673 s  (5 runs)
+                   121.00 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_cols           median 4.0919 s  mean 4.0994 +- 0.0490 s (95% CI)  std 0.0395 s  min 4.0529 s  max 4.1459 s  cpu 16.3675 s  (5 runs)
+                   79.58 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 8  schedule dynamic,8
+N=1300000 D=500 threads=8 schedule=dynamic,8  (325.7 GFLOP per covariance)
+par_critical       median 1.8918 s  mean 1.8901 +- 0.0211 s (95% CI)  std 0.0170 s  min 1.8727 s  max 1.9163 s  cpu 15.1356 s  (5 runs)
+                   172.14 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_reduction      median 1.8768 s  mean 1.8723 +- 0.0377 s (95% CI)  std 0.0304 s  min 1.8300 s  max 1.9056 s  cpu 15.0084 s  (5 runs)
+                   173.51 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_cols           median 2.6968 s  mean 2.6941 +- 0.0131 s (95% CI)  std 0.0105 s  min 2.6762 s  max 2.7041 s  cpu 21.5687 s  (5 runs)
+                   120.75 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 16  schedule dynamic,8
+N=1300000 D=500 threads=16 schedule=dynamic,8  (325.7 GFLOP per covariance)
+par_critical       median 1.8046 s  mean 1.8052 +- 0.0160 s (95% CI)  std 0.0129 s  min 1.7866 s  max 1.8197 s  cpu 28.7706 s  (5 runs)
+                   180.45 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_reduction      median 1.8463 s  mean 1.8496 +- 0.0116 s (95% CI)  std 0.0093 s  min 1.8417 s  max 1.8643 s  cpu 29.6273 s  (5 runs)
+                   176.38 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_cols           median 10.8155 s  mean 10.6080 +- 0.6146 s (95% CI)  std 0.4951 s  min 9.9241 s  max 11.0691 s  cpu 172.9310 s  (5 runs)
+                   30.11 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 32  schedule dynamic,8
+N=1300000 D=500 threads=32 schedule=dynamic,8  (325.7 GFLOP per covariance)
+par_critical       median 1.9802 s  mean 1.9872 +- 0.0300 s (95% CI)  std 0.0241 s  min 1.9574 s  max 2.0181 s  cpu 31.5047 s  (5 runs)
+                   164.46 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_reduction      median 1.9475 s  mean 1.9549 +- 0.0269 s (95% CI)  std 0.0217 s  min 1.9316 s  max 1.9893 s  cpu 31.0776 s  (5 runs)
+                   167.21 GFLOP/s   max |C - blocked_seq| 1.1e-13
+par_cols           median 2.8300 s  mean 2.8234 +- 0.0160 s (95% CI)  std 0.0129 s  min 2.8014 s  max 2.8326 s  cpu 29.8688 s  (5 runs)
+                   115.07 GFLOP/s   max |C - blocked_seq| 0.0e+00
+N=1000000 D=100 threads=1 schedule=dynamic,1  (10.1 GFLOP per covariance)
+blocked_seq        median 0.2970 s  mean 0.3000 +- 0.0063 s (95% CI)  std 0.0051 s  min 0.2958 s  max 0.3071 s  cpu 0.2970 s  (5 runs)
+                   34.01 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 1  schedule dynamic,8
+N=1000000 D=100 threads=1 schedule=dynamic,8  (10.1 GFLOP per covariance)
+par_critical       median 0.2976 s  mean 0.2981 +- 0.0019 s (95% CI)  std 0.0015 s  min 0.2965 s  max 0.3005 s  cpu 0.2976 s  (5 runs)
+                   33.94 GFLOP/s   max |C - blocked_seq| 0.0e+00
+par_reduction      median 0.2974 s  mean 0.2986 +- 0.0055 s (95% CI)  std 0.0044 s  min 0.2949 s  max 0.3056 s  cpu 0.2974 s  (5 runs)
+                   33.96 GFLOP/s   max |C - blocked_seq| 0.0e+00
+par_atomic         median 6.3501 s  mean 6.3372 +- 0.0993 s (95% CI)  std 0.0800 s  min 6.2327 s  max 6.4152 s  cpu 6.3474 s  (5 runs)
+                   1.59 GFLOP/s   max |C - blocked_seq| 8.4e-14
+par_cols           median 0.4856 s  mean 0.4906 +- 0.0138 s (95% CI)  std 0.0112 s  min 0.4834 s  max 0.5103 s  cpu 0.4856 s  (5 runs)
+                   20.80 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 2  schedule dynamic,8
+N=1000000 D=100 threads=2 schedule=dynamic,8  (10.1 GFLOP per covariance)
+par_critical       median 0.1512 s  mean 0.1526 +- 0.0036 s (95% CI)  std 0.0029 s  min 0.1496 s  max 0.1562 s  cpu 0.3032 s  (5 runs)
+                   66.78 GFLOP/s   max |C - blocked_seq| 9.2e-14
+par_reduction      median 0.1515 s  mean 0.1583 +- 0.0178 s (95% CI)  std 0.0143 s  min 0.1481 s  max 0.1821 s  cpu 0.3034 s  (5 runs)
+                   66.67 GFLOP/s   max |C - blocked_seq| 9.2e-14
+par_atomic         median 4.3919 s  mean 4.3419 +- 0.1965 s (95% CI)  std 0.1583 s  min 4.0713 s  max 4.4851 s  cpu 8.7835 s  (5 runs)
+                   2.30 GFLOP/s   max |C - blocked_seq| 8.4e-14
+par_cols           median 0.3189 s  mean 0.3165 +- 0.0350 s (95% CI)  std 0.0282 s  min 0.2699 s  max 0.3394 s  cpu 0.6350 s  (5 runs)
+                   31.67 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 4  schedule dynamic,8
+N=1000000 D=100 threads=4 schedule=dynamic,8  (10.1 GFLOP per covariance)
+par_critical       median 0.0898 s  mean 0.0924 +- 0.0075 s (95% CI)  std 0.0060 s  min 0.0856 s  max 0.1009 s  cpu 0.3658 s  (5 runs)
+                   112.51 GFLOP/s   max |C - blocked_seq| 9.2e-14
+par_reduction      median 0.0968 s  mean 0.0953 +- 0.0084 s (95% CI)  std 0.0067 s  min 0.0861 s  max 0.1028 s  cpu 0.3968 s  (5 runs)
+                   104.36 GFLOP/s   max |C - blocked_seq| 8.8e-14
+par_atomic         median 2.6780 s  mean 2.6888 +- 0.0408 s (95% CI)  std 0.0329 s  min 2.6582 s  max 2.7272 s  cpu 10.7177 s  (5 runs)
+                   3.77 GFLOP/s   max |C - blocked_seq| 8.4e-14
+par_cols           median 0.1734 s  mean 0.1751 +- 0.0147 s (95% CI)  std 0.0119 s  min 0.1635 s  max 0.1951 s  cpu 0.6893 s  (5 runs)
+                   58.26 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 8  schedule dynamic,8
+N=1000000 D=100 threads=8 schedule=dynamic,8  (10.1 GFLOP per covariance)
+par_critical       median 0.0623 s  mean 0.0617 +- 0.0053 s (95% CI)  std 0.0043 s  min 0.0555 s  max 0.0675 s  cpu 0.4823 s  (5 runs)
+                   162.13 GFLOP/s   max |C - blocked_seq| 8.5e-14
+par_reduction      median 0.0561 s  mean 0.0579 +- 0.0044 s (95% CI)  std 0.0035 s  min 0.0553 s  max 0.0637 s  cpu 0.4481 s  (5 runs)
+                   180.02 GFLOP/s   max |C - blocked_seq| 8.3e-14
+par_atomic         median 2.0860 s  mean 2.0824 +- 0.0218 s (95% CI)  std 0.0175 s  min 2.0537 s  max 2.1016 s  cpu 16.6737 s  (5 runs)
+                   4.84 GFLOP/s   max |C - blocked_seq| 8.4e-14
+par_cols           median 0.1312 s  mean 0.1313 +- 0.0041 s (95% CI)  std 0.0033 s  min 0.1267 s  max 0.1358 s  cpu 1.0552 s  (5 runs)
+                   76.97 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 16  schedule dynamic,8
+N=1000000 D=100 threads=16 schedule=dynamic,8  (10.1 GFLOP per covariance)
+par_critical       median 0.0466 s  mean 0.0465 +- 0.0013 s (95% CI)  std 0.0010 s  min 0.0451 s  max 0.0478 s  cpu 0.7658 s  (5 runs)
+                   216.59 GFLOP/s   max |C - blocked_seq| 8.1e-14
+par_reduction      median 0.0487 s  mean 0.0484 +- 0.0014 s (95% CI)  std 0.0011 s  min 0.0470 s  max 0.0498 s  cpu 0.7680 s  (5 runs)
+                   207.23 GFLOP/s   max |C - blocked_seq| 8.2e-14
+par_atomic         median 1.7169 s  mean 1.7160 +- 0.0059 s (95% CI)  std 0.0047 s  min 1.7100 s  max 1.7216 s  cpu 27.4940 s  (5 runs)
+                   5.88 GFLOP/s   max |C - blocked_seq| 8.4e-14
+par_cols           median 0.1763 s  mean 0.1809 +- 0.0186 s (95% CI)  std 0.0150 s  min 0.1699 s  max 0.2071 s  cpu 2.8140 s  (5 runs)
+                   57.30 GFLOP/s   max |C - blocked_seq| 0.0e+00
+-- threads 32  schedule dynamic,8
+N=1000000 D=100 threads=32 schedule=dynamic,8  (10.1 GFLOP per covariance)
+par_critical       median 0.0479 s  mean 0.0484 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.0471 s  max 0.0500 s  cpu 0.7607 s  (5 runs)
+                   210.93 GFLOP/s   max |C - blocked_seq| 8.0e-14
+par_reduction      median 0.0486 s  mean 0.0519 +- 0.0090 s (95% CI)  std 0.0072 s  min 0.0484 s  max 0.0648 s  cpu 0.7670 s  (5 runs)
+                   207.67 GFLOP/s   max |C - blocked_seq| 8.0e-14
+par_atomic         median 1.7084 s  mean 1.7114 +- 0.0064 s (95% CI)  std 0.0051 s  min 1.7072 s  max 1.7187 s  cpu 27.3154 s  (5 runs)
+                   5.91 GFLOP/s   max |C - blocked_seq| 8.4e-14
+par_cols           median 0.9753 s  mean 0.9671 +- 0.0226 s (95% CI)  std 0.0182 s  min 0.9450 s  max 0.9857 s  cpu 2.3047 s  (5 runs)
+                   10.36 GFLOP/s   max |C - blocked_seq| 0.0e+00
+
+=== 14:28:29  normalization (z-score, min-max): first write vs steady state
+-- threads 1  schedule static
+N=1300000 D=500 threads=1 schedule=static,0
+zscore_seq
+  first touch      median 2.3530 s  mean 2.1878 +- 0.8283 s (95% CI)  std 0.3334 s  min 1.8041 s  max 2.4064 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4311 s  mean 0.4314 +- 0.0074 s (95% CI)  std 0.0060 s  min 0.4235 s  max 0.4401 s  cpu 0.4311 s  (5 runs)
+  steady bandwidth (read + write) 24.1 GB/s
+zscore_par  identical to sequential
+  first touch      median 1.3587 s  mean 1.3458 +- 0.1261 s (95% CI)  std 0.0508 s  min 1.2898 s  max 1.3888 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4274 s  mean 0.4283 +- 0.0032 s (95% CI)  std 0.0026 s  min 0.4262 s  max 0.4324 s  cpu 0.4273 s  (5 runs)
+  steady bandwidth (read + write) 24.3 GB/s
+minmax_seq
+  first touch      median 1.3982 s  mean 1.3803 +- 0.2248 s (95% CI)  std 0.0905 s  min 1.2822 s  max 1.4606 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4293 s  mean 0.4299 +- 0.0053 s (95% CI)  std 0.0042 s  min 0.4245 s  max 0.4362 s  cpu 0.4285 s  (5 runs)
+  steady bandwidth (read + write) 24.2 GB/s
+minmax_par  identical to sequential
+  first touch      median 1.3410 s  mean 1.3350 +- 0.1431 s (95% CI)  std 0.0576 s  min 1.2746 s  max 1.3893 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4344 s  mean 0.4351 +- 0.0060 s (95% CI)  std 0.0049 s  min 0.4299 s  max 0.4411 s  cpu 0.4344 s  (5 runs)
+  steady bandwidth (read + write) 23.9 GB/s
+-- threads 2  schedule static
+N=1300000 D=500 threads=2 schedule=static,0
+zscore_seq
+  first touch      median 1.3932 s  mean 1.4599 +- 0.3325 s (95% CI)  std 0.1338 s  min 1.3726 s  max 1.6140 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4362 s  mean 0.4368 +- 0.0066 s (95% CI)  std 0.0053 s  min 0.4319 s  max 0.4456 s  cpu 0.4362 s  (5 runs)
+  steady bandwidth (read + write) 23.8 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.7052 s  mean 0.7132 +- 0.0482 s (95% CI)  std 0.0194 s  min 0.6992 s  max 0.7354 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.3077 s  mean 0.3086 +- 0.0028 s (95% CI)  std 0.0023 s  min 0.3060 s  max 0.3118 s  cpu 0.6157 s  (5 runs)
+  steady bandwidth (read + write) 33.8 GB/s
+minmax_seq
+  first touch      median 1.3932 s  mean 1.3777 +- 0.2029 s (95% CI)  std 0.0817 s  min 1.2894 s  max 1.4506 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4346 s  mean 0.4340 +- 0.0051 s (95% CI)  std 0.0041 s  min 0.4300 s  max 0.4402 s  cpu 0.4346 s  (5 runs)
+  steady bandwidth (read + write) 23.9 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.7559 s  mean 0.7846 +- 0.1256 s (95% CI)  std 0.0506 s  min 0.7550 s  max 0.8430 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.3083 s  mean 0.3094 +- 0.0064 s (95% CI)  std 0.0051 s  min 0.3046 s  max 0.3162 s  cpu 0.6162 s  (5 runs)
+  steady bandwidth (read + write) 33.7 GB/s
+-- threads 4  schedule static
+N=1300000 D=500 threads=4 schedule=static,0
+zscore_seq
+  first touch      median 1.4742 s  mean 1.5526 +- 0.5417 s (95% CI)  std 0.2180 s  min 1.3847 s  max 1.7990 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4361 s  mean 0.4353 +- 0.0035 s (95% CI)  std 0.0028 s  min 0.4315 s  max 0.4382 s  cpu 0.4360 s  (5 runs)
+  steady bandwidth (read + write) 23.8 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.3979 s  mean 0.4210 +- 0.1180 s (95% CI)  std 0.0475 s  min 0.3896 s  max 0.4757 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2093 s  mean 0.2098 +- 0.0073 s (95% CI)  std 0.0059 s  min 0.2017 s  max 0.2168 s  cpu 0.8321 s  (5 runs)
+  steady bandwidth (read + write) 49.7 GB/s
+minmax_seq
+  first touch      median 1.3834 s  mean 1.3645 +- 0.1687 s (95% CI)  std 0.0679 s  min 1.2892 s  max 1.4210 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4266 s  mean 0.4287 +- 0.0070 s (95% CI)  std 0.0056 s  min 0.4235 s  max 0.4370 s  cpu 0.4265 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.4021 s  mean 0.4058 +- 0.0259 s (95% CI)  std 0.0104 s  min 0.3977 s  max 0.4175 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2048 s  mean 0.2025 +- 0.0055 s (95% CI)  std 0.0045 s  min 0.1969 s  max 0.2071 s  cpu 0.8092 s  (5 runs)
+  steady bandwidth (read + write) 50.8 GB/s
+-- threads 8  schedule static
+N=1300000 D=500 threads=8 schedule=static,0
+zscore_seq
+  first touch      median 1.6252 s  mean 1.5997 +- 0.2997 s (95% CI)  std 0.1206 s  min 1.4683 s  max 1.7055 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4362 s  mean 0.4358 +- 0.0060 s (95% CI)  std 0.0048 s  min 0.4307 s  max 0.4432 s  cpu 0.4361 s  (5 runs)
+  steady bandwidth (read + write) 23.8 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2517 s  mean 0.2509 +- 0.0044 s (95% CI)  std 0.0018 s  min 0.2489 s  max 0.2522 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1766 s  mean 0.1774 +- 0.0019 s (95% CI)  std 0.0015 s  min 0.1760 s  max 0.1795 s  cpu 1.3808 s  (5 runs)
+  steady bandwidth (read + write) 58.9 GB/s
+minmax_seq
+  first touch      median 1.3793 s  mean 1.3806 +- 0.1304 s (95% CI)  std 0.0525 s  min 1.3287 s  max 1.4337 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4308 s  mean 0.4315 +- 0.0036 s (95% CI)  std 0.0029 s  min 0.4287 s  max 0.4358 s  cpu 0.4308 s  (5 runs)
+  steady bandwidth (read + write) 24.1 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2587 s  mean 0.2574 +- 0.0173 s (95% CI)  std 0.0070 s  min 0.2499 s  max 0.2636 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1770 s  mean 0.1769 +- 0.0017 s (95% CI)  std 0.0013 s  min 0.1748 s  max 0.1784 s  cpu 1.3918 s  (5 runs)
+  steady bandwidth (read + write) 58.8 GB/s
+-- threads 16  schedule static
+N=1300000 D=500 threads=16 schedule=static,0
+zscore_seq
+  first touch      median 1.3853 s  mean 1.3754 +- 0.1534 s (95% CI)  std 0.0618 s  min 1.3093 s  max 1.4316 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4347 s  mean 0.5081 +- 0.1375 s (95% CI)  std 0.1108 s  min 0.4302 s  max 0.6757 s  cpu 0.4347 s  (5 runs)
+  steady bandwidth (read + write) 23.9 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2551 s  mean 0.2482 +- 0.0360 s (95% CI)  std 0.0145 s  min 0.2316 s  max 0.2580 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1846 s  mean 0.1866 +- 0.0042 s (95% CI)  std 0.0034 s  min 0.1838 s  max 0.1916 s  cpu 2.7999 s  (5 runs)
+  steady bandwidth (read + write) 56.3 GB/s
+minmax_seq
+  first touch      median 1.3456 s  mean 1.3438 +- 0.1634 s (95% CI)  std 0.0658 s  min 1.2772 s  max 1.4087 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4385 s  mean 0.4358 +- 0.0098 s (95% CI)  std 0.0079 s  min 0.4236 s  max 0.4436 s  cpu 0.4379 s  (5 runs)
+  steady bandwidth (read + write) 23.7 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2198 s  mean 0.2191 +- 0.0149 s (95% CI)  std 0.0060 s  min 0.2128 s  max 0.2247 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1813 s  mean 0.1824 +- 0.0024 s (95% CI)  std 0.0019 s  min 0.1806 s  max 0.1848 s  cpu 2.7959 s  (5 runs)
+  steady bandwidth (read + write) 57.4 GB/s
+-- threads 32  schedule static
+N=1300000 D=500 threads=32 schedule=static,0
+zscore_seq
+  first touch      median 1.3742 s  mean 1.3677 +- 0.0786 s (95% CI)  std 0.0316 s  min 1.3333 s  max 1.3956 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4347 s  mean 0.4329 +- 0.0038 s (95% CI)  std 0.0031 s  min 0.4296 s  max 0.4356 s  cpu 0.4341 s  (5 runs)
+  steady bandwidth (read + write) 23.9 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2083 s  mean 0.2096 +- 0.0091 s (95% CI)  std 0.0037 s  min 0.2068 s  max 0.2138 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1789 s  mean 0.1791 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.1777 s  max 0.1809 s  cpu 2.6522 s  (5 runs)
+  steady bandwidth (read + write) 58.1 GB/s
+minmax_seq
+  first touch      median 1.5522 s  mean 1.5220 +- 0.2736 s (95% CI)  std 0.1101 s  min 1.3999 s  max 1.6139 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4323 s  mean 0.4343 +- 0.0087 s (95% CI)  std 0.0070 s  min 0.4281 s  max 0.4463 s  cpu 0.4323 s  (5 runs)
+  steady bandwidth (read + write) 24.1 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2209 s  mean 0.2234 +- 0.0288 s (95% CI)  std 0.0116 s  min 0.2132 s  max 0.2360 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1789 s  mean 0.1786 +- 0.0010 s (95% CI)  std 0.0008 s  min 0.1773 s  max 0.1793 s  cpu 2.6554 s  (5 runs)
+  steady bandwidth (read + write) 58.1 GB/s
+
+=== 14:31:34  schedule and chunk: statistics, normalization, covariance (8 and 16 threads)
+== threads 8 schedule static
+N=1300000 D=500 threads=8 schedule=static,0
+rows_par           median 0.1623 s  mean 0.1617 +- 0.0021 s (95% CI)  std 0.0017 s  min 0.1597 s  max 0.1635 s  cpu 1.2731 s  (5 runs)
+                   64.1 GB/s   max relative difference vs rows_seq 2.47e-16
+colmajor_par       median 0.1817 s  mean 0.1817 +- 0.0016 s (95% CI)  std 0.0013 s  min 0.1796 s  max 0.1832 s  cpu 1.4368 s  (5 runs)
+                   57.2 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule static,1
+N=1300000 D=500 threads=8 schedule=static,1
+rows_par           median 0.2299 s  mean 0.2307 +- 0.0094 s (95% CI)  std 0.0076 s  min 0.2243 s  max 0.2432 s  cpu 1.7931 s  (5 runs)
+                   45.2 GB/s   max relative difference vs rows_seq 2.41e-16
+colmajor_par       median 0.1706 s  mean 0.1705 +- 0.0012 s (95% CI)  std 0.0009 s  min 0.1693 s  max 0.1716 s  cpu 1.3301 s  (5 runs)
+                   61.0 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule static,64
+N=1300000 D=500 threads=8 schedule=static,64
+rows_par           median 0.1660 s  mean 0.1660 +- 0.0025 s (95% CI)  std 0.0020 s  min 0.1634 s  max 0.1686 s  cpu 1.3027 s  (5 runs)
+                   62.7 GB/s   max relative difference vs rows_seq 2.21e-16
+colmajor_par       median 0.1800 s  mean 0.1798 +- 0.0031 s (95% CI)  std 0.0025 s  min 0.1768 s  max 0.1831 s  cpu 1.4109 s  (5 runs)
+                   57.8 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule static,4096
+N=1300000 D=500 threads=8 schedule=static,4096
+rows_par           median 0.1633 s  mean 0.1629 +- 0.0028 s (95% CI)  std 0.0023 s  min 0.1602 s  max 0.1656 s  cpu 1.2890 s  (5 runs)
+                   63.7 GB/s   max relative difference vs rows_seq 2.55e-16
+colmajor_par       median 0.6759 s  mean 0.6867 +- 0.0193 s (95% CI)  std 0.0156 s  min 0.6750 s  max 0.7067 s  cpu 0.7635 s  (5 runs)
+                   15.4 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule dynamic,1
+N=1300000 D=500 threads=8 schedule=dynamic,1
+rows_par           median 0.1879 s  mean 0.1890 +- 0.0019 s (95% CI)  std 0.0015 s  min 0.1878 s  max 0.1907 s  cpu 1.5039 s  (5 runs)
+                   55.4 GB/s   max relative difference vs rows_seq 2.84e-16
+colmajor_par       median 0.1648 s  mean 0.1648 +- 0.0036 s (95% CI)  std 0.0029 s  min 0.1620 s  max 0.1695 s  cpu 1.3127 s  (5 runs)
+                   63.1 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule dynamic,64
+N=1300000 D=500 threads=8 schedule=dynamic,64
+rows_par           median 0.1549 s  mean 0.1555 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.1544 s  max 0.1572 s  cpu 1.2469 s  (5 runs)
+                   67.1 GB/s   max relative difference vs rows_seq 3.00e-16
+colmajor_par       median 0.1807 s  mean 0.1791 +- 0.0055 s (95% CI)  std 0.0044 s  min 0.1728 s  max 0.1833 s  cpu 1.4143 s  (5 runs)
+                   57.6 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule dynamic,4096
+N=1300000 D=500 threads=8 schedule=dynamic,4096
+rows_par           median 0.1549 s  mean 0.1540 +- 0.0028 s (95% CI)  std 0.0023 s  min 0.1510 s  max 0.1560 s  cpu 1.2470 s  (5 runs)
+                   67.1 GB/s   max relative difference vs rows_seq 2.19e-16
+colmajor_par       median 0.6676 s  mean 0.6675 +- 0.0103 s (95% CI)  std 0.0083 s  min 0.6603 s  max 0.6806 s  cpu 0.7552 s  (5 runs)
+                   15.6 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule guided
+N=1300000 D=500 threads=8 schedule=guided,1
+rows_par           median 0.1574 s  mean 0.1588 +- 0.0073 s (95% CI)  std 0.0059 s  min 0.1542 s  max 0.1689 s  cpu 1.2493 s  (5 runs)
+                   66.1 GB/s   max relative difference vs rows_seq 2.66e-16
+colmajor_par       median 0.1756 s  mean 0.1765 +- 0.0056 s (95% CI)  std 0.0045 s  min 0.1709 s  max 0.1818 s  cpu 1.4076 s  (5 runs)
+                   59.2 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 8 schedule guided,64
+N=1300000 D=500 threads=8 schedule=guided,64
+rows_par           median 0.1605 s  mean 0.1602 +- 0.0053 s (95% CI)  std 0.0043 s  min 0.1558 s  max 0.1654 s  cpu 1.2804 s  (5 runs)
+                   64.8 GB/s   max relative difference vs rows_seq 2.88e-16
+colmajor_par       median 0.1835 s  mean 0.1819 +- 0.0053 s (95% CI)  std 0.0043 s  min 0.1767 s  max 0.1865 s  cpu 1.4169 s  (5 runs)
+                   56.7 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule static
+N=1300000 D=500 threads=16 schedule=static,0
+rows_par           median 0.1661 s  mean 0.1692 +- 0.0056 s (95% CI)  std 0.0045 s  min 0.1654 s  max 0.1745 s  cpu 2.5912 s  (5 runs)
+                   62.6 GB/s   max relative difference vs rows_seq 3.03e-16
+colmajor_par       median 0.1642 s  mean 0.1639 +- 0.0059 s (95% CI)  std 0.0048 s  min 0.1596 s  max 0.1714 s  cpu 2.5371 s  (5 runs)
+                   63.3 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule static,1
+N=1300000 D=500 threads=16 schedule=static,1
+rows_par           median 0.2229 s  mean 0.2221 +- 0.0043 s (95% CI)  std 0.0034 s  min 0.2174 s  max 0.2261 s  cpu 3.3324 s  (5 runs)
+                   46.7 GB/s   max relative difference vs rows_seq 3.12e-16
+colmajor_par       median 0.1616 s  mean 0.1617 +- 0.0063 s (95% CI)  std 0.0051 s  min 0.1563 s  max 0.1695 s  cpu 2.5351 s  (5 runs)
+                   64.3 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule static,64
+N=1300000 D=500 threads=16 schedule=static,64
+rows_par           median 0.1612 s  mean 0.1615 +- 0.0051 s (95% CI)  std 0.0041 s  min 0.1572 s  max 0.1671 s  cpu 2.4750 s  (5 runs)
+                   64.5 GB/s   max relative difference vs rows_seq 2.96e-16
+colmajor_par       median 0.1804 s  mean 0.1820 +- 0.0066 s (95% CI)  std 0.0053 s  min 0.1759 s  max 0.1900 s  cpu 1.5274 s  (5 runs)
+                   57.6 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule static,4096
+N=1300000 D=500 threads=16 schedule=static,4096
+rows_par           median 0.1650 s  mean 0.1652 +- 0.0016 s (95% CI)  std 0.0013 s  min 0.1640 s  max 0.1670 s  cpu 2.5647 s  (5 runs)
+                   63.0 GB/s   max relative difference vs rows_seq 3.95e-16
+colmajor_par       median 0.6903 s  mean 0.6909 +- 0.0173 s (95% CI)  std 0.0139 s  min 0.6777 s  max 0.7138 s  cpu 0.8830 s  (5 runs)
+                   15.1 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule dynamic,1
+N=1300000 D=500 threads=16 schedule=dynamic,1
+rows_par           median 0.1727 s  mean 0.1735 +- 0.0055 s (95% CI)  std 0.0045 s  min 0.1689 s  max 0.1794 s  cpu 2.7563 s  (5 runs)
+                   60.2 GB/s   max relative difference vs rows_seq 2.76e-16
+colmajor_par       median 0.1568 s  mean 0.1569 +- 0.0012 s (95% CI)  std 0.0010 s  min 0.1556 s  max 0.1584 s  cpu 2.5025 s  (5 runs)
+                   66.3 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule dynamic,64
+N=1300000 D=500 threads=16 schedule=dynamic,64
+rows_par           median 0.1539 s  mean 0.1545 +- 0.0050 s (95% CI)  std 0.0041 s  min 0.1495 s  max 0.1605 s  cpu 2.4858 s  (5 runs)
+                   67.6 GB/s   max relative difference vs rows_seq 2.94e-16
+colmajor_par       median 0.1802 s  mean 0.1813 +- 0.0076 s (95% CI)  std 0.0062 s  min 0.1758 s  max 0.1915 s  cpu 1.5026 s  (5 runs)
+                   57.7 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule dynamic,4096
+N=1300000 D=500 threads=16 schedule=dynamic,4096
+rows_par           median 0.1609 s  mean 0.1614 +- 0.0041 s (95% CI)  std 0.0033 s  min 0.1581 s  max 0.1664 s  cpu 2.5612 s  (5 runs)
+                   64.6 GB/s   max relative difference vs rows_seq 3.21e-16
+colmajor_par       median 0.6999 s  mean 0.6949 +- 0.0229 s (95% CI)  std 0.0184 s  min 0.6750 s  max 0.7205 s  cpu 0.8850 s  (5 runs)
+                   14.9 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule guided
+N=1300000 D=500 threads=16 schedule=guided,1
+rows_par           median 0.1602 s  mean 0.1608 +- 0.0046 s (95% CI)  std 0.0037 s  min 0.1558 s  max 0.1659 s  cpu 2.5624 s  (5 runs)
+                   64.9 GB/s   max relative difference vs rows_seq 3.07e-16
+colmajor_par       median 0.1565 s  mean 0.1597 +- 0.0083 s (95% CI)  std 0.0067 s  min 0.1540 s  max 0.1709 s  cpu 2.5111 s  (5 runs)
+                   66.5 GB/s   max relative difference vs rows_seq 1.38e-14
+== threads 16 schedule guided,64
+N=1300000 D=500 threads=16 schedule=guided,64
+rows_par           median 0.1563 s  mean 0.1577 +- 0.0092 s (95% CI)  std 0.0074 s  min 0.1504 s  max 0.1680 s  cpu 2.5510 s  (5 runs)
+                   66.5 GB/s   max relative difference vs rows_seq 3.00e-16
+colmajor_par       median 0.1795 s  mean 0.1806 +- 0.0057 s (95% CI)  std 0.0046 s  min 0.1755 s  max 0.1857 s  cpu 1.4823 s  (5 runs)
+                   57.9 GB/s   max relative difference vs rows_seq 1.38e-14
+results in results/final/20261217-1354/schedules_stats_d500.csv
+== threads 8 schedule static
+N=1300000 D=500 threads=8 schedule=static,0
+zscore_seq
+  first touch      median 1.4005 s  mean 1.3593 +- 0.1784 s (95% CI)  std 0.0718 s  min 1.2764 s  max 1.4010 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4339 s  mean 0.4793 +- 0.0936 s (95% CI)  std 0.0754 s  min 0.4267 s  max 0.6009 s  cpu 0.4339 s  (5 runs)
+  steady bandwidth (read + write) 24.0 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2570 s  mean 0.2678 +- 0.0638 s (95% CI)  std 0.0257 s  min 0.2492 s  max 0.2971 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1765 s  mean 0.1765 +- 0.0014 s (95% CI)  std 0.0011 s  min 0.1750 s  max 0.1781 s  cpu 1.3920 s  (5 runs)
+  steady bandwidth (read + write) 58.9 GB/s
+minmax_seq
+  first touch      median 1.3628 s  mean 1.3535 +- 0.0799 s (95% CI)  std 0.0321 s  min 1.3178 s  max 1.3801 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4216 s  mean 0.4281 +- 0.0145 s (95% CI)  std 0.0117 s  min 0.4206 s  max 0.4481 s  cpu 0.4215 s  (5 runs)
+  steady bandwidth (read + write) 24.7 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2491 s  mean 0.2489 +- 0.0080 s (95% CI)  std 0.0032 s  min 0.2456 s  max 0.2520 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1764 s  mean 0.1763 +- 0.0026 s (95% CI)  std 0.0021 s  min 0.1738 s  max 0.1793 s  cpu 1.3746 s  (5 runs)
+  steady bandwidth (read + write) 59.0 GB/s
+== threads 8 schedule static,1
+N=1300000 D=500 threads=8 schedule=static,1
+zscore_seq
+  first touch      median 1.3327 s  mean 1.3792 +- 0.3300 s (95% CI)  std 0.1328 s  min 1.2758 s  max 1.5290 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4282 s  mean 0.4336 +- 0.0171 s (95% CI)  std 0.0138 s  min 0.4218 s  max 0.4572 s  cpu 0.4278 s  (5 runs)
+  steady bandwidth (read + write) 24.3 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.5291 s  mean 0.5278 +- 0.0063 s (95% CI)  std 0.0025 s  min 0.5249 s  max 0.5294 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2194 s  mean 0.2187 +- 0.0035 s (95% CI)  std 0.0028 s  min 0.2155 s  max 0.2223 s  cpu 1.7158 s  (5 runs)
+  steady bandwidth (read + write) 47.4 GB/s
+minmax_seq
+  first touch      median 1.3818 s  mean 1.3665 +- 0.1130 s (95% CI)  std 0.0455 s  min 1.3153 s  max 1.4024 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4232 s  mean 0.4257 +- 0.0120 s (95% CI)  std 0.0097 s  min 0.4160 s  max 0.4418 s  cpu 0.4230 s  (5 runs)
+  steady bandwidth (read + write) 24.6 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.5259 s  mean 0.5275 +- 0.0106 s (95% CI)  std 0.0043 s  min 0.5243 s  max 0.5324 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2152 s  mean 0.2173 +- 0.0071 s (95% CI)  std 0.0058 s  min 0.2129 s  max 0.2271 s  cpu 1.6885 s  (5 runs)
+  steady bandwidth (read + write) 48.3 GB/s
+== threads 8 schedule static,64
+N=1300000 D=500 threads=8 schedule=static,64
+zscore_seq
+  first touch      median 1.3650 s  mean 1.3404 +- 0.1577 s (95% CI)  std 0.0635 s  min 1.2683 s  max 1.3879 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4233 s  mean 0.4223 +- 0.0033 s (95% CI)  std 0.0027 s  min 0.4184 s  max 0.4253 s  cpu 0.4233 s  (5 runs)
+  steady bandwidth (read + write) 24.6 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2575 s  mean 0.2584 +- 0.0187 s (95% CI)  std 0.0075 s  min 0.2513 s  max 0.2663 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1770 s  mean 0.1770 +- 0.0010 s (95% CI)  std 0.0008 s  min 0.1760 s  max 0.1782 s  cpu 1.4008 s  (5 runs)
+  steady bandwidth (read + write) 58.8 GB/s
+minmax_seq
+  first touch      median 1.3901 s  mean 1.3568 +- 0.1679 s (95% CI)  std 0.0676 s  min 1.2790 s  max 1.4014 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4301 s  mean 0.4303 +- 0.0077 s (95% CI)  std 0.0062 s  min 0.4249 s  max 0.4401 s  cpu 0.4294 s  (5 runs)
+  steady bandwidth (read + write) 24.2 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2643 s  mean 0.2652 +- 0.0200 s (95% CI)  std 0.0081 s  min 0.2577 s  max 0.2737 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1782 s  mean 0.1784 +- 0.0033 s (95% CI)  std 0.0027 s  min 0.1745 s  max 0.1814 s  cpu 1.3988 s  (5 runs)
+  steady bandwidth (read + write) 58.4 GB/s
+== threads 8 schedule static,4096
+N=1300000 D=500 threads=8 schedule=static,4096
+zscore_seq
+  first touch      median 1.4383 s  mean 1.4723 +- 0.4833 s (95% CI)  std 0.1945 s  min 1.2971 s  max 1.6816 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4240 s  mean 0.4244 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.4235 s  max 0.4264 s  cpu 0.4240 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2555 s  mean 0.2540 +- 0.0088 s (95% CI)  std 0.0035 s  min 0.2500 s  max 0.2565 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1761 s  mean 0.1767 +- 0.0041 s (95% CI)  std 0.0033 s  min 0.1723 s  max 0.1801 s  cpu 1.3795 s  (5 runs)
+  steady bandwidth (read + write) 59.1 GB/s
+minmax_seq
+  first touch      median 1.3389 s  mean 1.3654 +- 0.1289 s (95% CI)  std 0.0519 s  min 1.3322 s  max 1.4252 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4230 s  mean 0.4226 +- 0.0030 s (95% CI)  std 0.0025 s  min 0.4198 s  max 0.4256 s  cpu 0.4230 s  (5 runs)
+  steady bandwidth (read + write) 24.6 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2595 s  mean 0.2594 +- 0.0194 s (95% CI)  std 0.0078 s  min 0.2516 s  max 0.2672 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1760 s  mean 0.1767 +- 0.0025 s (95% CI)  std 0.0020 s  min 0.1746 s  max 0.1797 s  cpu 1.3875 s  (5 runs)
+  steady bandwidth (read + write) 59.1 GB/s
+== threads 8 schedule dynamic,1
+N=1300000 D=500 threads=8 schedule=dynamic,1
+zscore_seq
+  first touch      median 1.3183 s  mean 1.3618 +- 0.3045 s (95% CI)  std 0.1226 s  min 1.2670 s  max 1.5002 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4235 s  mean 0.4223 +- 0.0038 s (95% CI)  std 0.0031 s  min 0.4176 s  max 0.4257 s  cpu 0.4235 s  (5 runs)
+  steady bandwidth (read + write) 24.6 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.5382 s  mean 0.5752 +- 0.1619 s (95% CI)  std 0.0651 s  min 0.5369 s  max 0.6504 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2053 s  mean 0.2051 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.2045 s  max 0.2056 s  cpu 1.6330 s  (5 runs)
+  steady bandwidth (read + write) 50.7 GB/s
+minmax_seq
+  first touch      median 1.3483 s  mean 1.3418 +- 0.1472 s (95% CI)  std 0.0592 s  min 1.2795 s  max 1.3974 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4221 s  mean 0.4249 +- 0.0091 s (95% CI)  std 0.0074 s  min 0.4195 s  max 0.4378 s  cpu 0.4221 s  (5 runs)
+  steady bandwidth (read + write) 24.6 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.5432 s  mean 0.5438 +- 0.0187 s (95% CI)  std 0.0075 s  min 0.5367 s  max 0.5517 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2053 s  mean 0.2062 +- 0.0050 s (95% CI)  std 0.0041 s  min 0.2018 s  max 0.2125 s  cpu 1.6333 s  (5 runs)
+  steady bandwidth (read + write) 50.6 GB/s
+== threads 8 schedule dynamic,64
+N=1300000 D=500 threads=8 schedule=dynamic,64
+zscore_seq
+  first touch      median 1.4079 s  mean 1.3876 +- 0.0884 s (95% CI)  std 0.0356 s  min 1.3466 s  max 1.4085 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4292 s  mean 0.4284 +- 0.0029 s (95% CI)  std 0.0023 s  min 0.4245 s  max 0.4302 s  cpu 0.4292 s  (5 runs)
+  steady bandwidth (read + write) 24.2 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2941 s  mean 0.3017 +- 0.0559 s (95% CI)  std 0.0225 s  min 0.2839 s  max 0.3270 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1710 s  mean 0.1712 +- 0.0015 s (95% CI)  std 0.0012 s  min 0.1698 s  max 0.1727 s  cpu 1.3750 s  (5 runs)
+  steady bandwidth (read + write) 60.8 GB/s
+minmax_seq
+  first touch      median 1.3624 s  mean 1.3606 +- 0.1877 s (95% CI)  std 0.0755 s  min 1.2841 s  max 1.4352 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4253 s  mean 0.4251 +- 0.0011 s (95% CI)  std 0.0008 s  min 0.4239 s  max 0.4261 s  cpu 0.4252 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2794 s  mean 0.2799 +- 0.0107 s (95% CI)  std 0.0043 s  min 0.2760 s  max 0.2845 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1704 s  mean 0.1705 +- 0.0010 s (95% CI)  std 0.0008 s  min 0.1694 s  max 0.1717 s  cpu 1.3744 s  (5 runs)
+  steady bandwidth (read + write) 61.0 GB/s
+== threads 8 schedule dynamic,4096
+N=1300000 D=500 threads=8 schedule=dynamic,4096
+zscore_seq
+  first touch      median 1.3555 s  mean 1.3537 +- 0.0360 s (95% CI)  std 0.0145 s  min 1.3384 s  max 1.3671 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4277 s  mean 0.4904 +- 0.1230 s (95% CI)  std 0.0991 s  min 0.4203 s  max 0.6419 s  cpu 0.4277 s  (5 runs)
+  steady bandwidth (read + write) 24.3 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2552 s  mean 0.2522 +- 0.0167 s (95% CI)  std 0.0067 s  min 0.2445 s  max 0.2568 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1709 s  mean 0.1714 +- 0.0012 s (95% CI)  std 0.0010 s  min 0.1707 s  max 0.1730 s  cpu 1.3748 s  (5 runs)
+  steady bandwidth (read + write) 60.9 GB/s
+minmax_seq
+  first touch      median 1.3447 s  mean 1.3391 +- 0.1275 s (95% CI)  std 0.0513 s  min 1.2853 s  max 1.3875 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4239 s  mean 0.4248 +- 0.0037 s (95% CI)  std 0.0030 s  min 0.4222 s  max 0.4298 s  cpu 0.4232 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2450 s  mean 0.2465 +- 0.0066 s (95% CI)  std 0.0026 s  min 0.2449 s  max 0.2495 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1701 s  mean 0.1704 +- 0.0016 s (95% CI)  std 0.0013 s  min 0.1691 s  max 0.1722 s  cpu 1.3733 s  (5 runs)
+  steady bandwidth (read + write) 61.2 GB/s
+== threads 8 schedule guided
+N=1300000 D=500 threads=8 schedule=guided,1
+zscore_seq
+  first touch      median 1.3880 s  mean 1.4451 +- 0.3618 s (95% CI)  std 0.1456 s  min 1.3367 s  max 1.6106 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4203 s  mean 0.4197 +- 0.0041 s (95% CI)  std 0.0033 s  min 0.4144 s  max 0.4233 s  cpu 0.4203 s  (5 runs)
+  steady bandwidth (read + write) 24.7 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2432 s  mean 0.2457 +- 0.0177 s (95% CI)  std 0.0071 s  min 0.2402 s  max 0.2538 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1700 s  mean 0.1708 +- 0.0026 s (95% CI)  std 0.0021 s  min 0.1684 s  max 0.1739 s  cpu 1.3739 s  (5 runs)
+  steady bandwidth (read + write) 61.2 GB/s
+minmax_seq
+  first touch      median 1.3358 s  mean 1.3726 +- 0.2957 s (95% CI)  std 0.1190 s  min 1.2764 s  max 1.5057 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4239 s  mean 0.4249 +- 0.0046 s (95% CI)  std 0.0037 s  min 0.4216 s  max 0.4308 s  cpu 0.4238 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2415 s  mean 0.2538 +- 0.0600 s (95% CI)  std 0.0242 s  min 0.2383 s  max 0.2816 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1732 s  mean 0.1729 +- 0.0026 s (95% CI)  std 0.0021 s  min 0.1697 s  max 0.1754 s  cpu 1.3772 s  (5 runs)
+  steady bandwidth (read + write) 60.0 GB/s
+== threads 8 schedule guided,64
+N=1300000 D=500 threads=8 schedule=guided,64
+zscore_seq
+  first touch      median 1.3928 s  mean 1.3914 +- 0.0832 s (95% CI)  std 0.0335 s  min 1.3572 s  max 1.4241 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4188 s  mean 0.4211 +- 0.0117 s (95% CI)  std 0.0094 s  min 0.4130 s  max 0.4371 s  cpu 0.4185 s  (5 runs)
+  steady bandwidth (read + write) 24.8 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2491 s  mean 0.2491 +- 0.0057 s (95% CI)  std 0.0023 s  min 0.2468 s  max 0.2514 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1710 s  mean 0.1709 +- 0.0023 s (95% CI)  std 0.0018 s  min 0.1686 s  max 0.1731 s  cpu 1.3750 s  (5 runs)
+  steady bandwidth (read + write) 60.8 GB/s
+minmax_seq
+  first touch      median 1.3432 s  mean 1.3352 +- 0.1154 s (95% CI)  std 0.0464 s  min 1.2853 s  max 1.3772 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4253 s  mean 0.4295 +- 0.0103 s (95% CI)  std 0.0083 s  min 0.4238 s  max 0.4438 s  cpu 0.4253 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2439 s  mean 0.2593 +- 0.0701 s (95% CI)  std 0.0282 s  min 0.2422 s  max 0.2919 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1714 s  mean 0.1720 +- 0.0039 s (95% CI)  std 0.0031 s  min 0.1692 s  max 0.1767 s  cpu 1.3747 s  (5 runs)
+  steady bandwidth (read + write) 60.7 GB/s
+== threads 16 schedule static
+N=1300000 D=500 threads=16 schedule=static,0
+zscore_seq
+  first touch      median 1.3997 s  mean 1.3901 +- 0.0632 s (95% CI)  std 0.0255 s  min 1.3612 s  max 1.4093 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4270 s  mean 0.4301 +- 0.0119 s (95% CI)  std 0.0096 s  min 0.4208 s  max 0.4461 s  cpu 0.4270 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2452 s  mean 0.2383 +- 0.0315 s (95% CI)  std 0.0127 s  min 0.2237 s  max 0.2460 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1811 s  mean 0.1815 +- 0.0019 s (95% CI)  std 0.0016 s  min 0.1795 s  max 0.1838 s  cpu 2.7684 s  (5 runs)
+  steady bandwidth (read + write) 57.4 GB/s
+minmax_seq
+  first touch      median 1.3959 s  mean 1.3590 +- 0.1589 s (95% CI)  std 0.0640 s  min 1.2851 s  max 1.3960 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4323 s  mean 0.4319 +- 0.0051 s (95% CI)  std 0.0041 s  min 0.4279 s  max 0.4372 s  cpu 0.4323 s  (5 runs)
+  steady bandwidth (read + write) 24.1 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2167 s  mean 0.2310 +- 0.0702 s (95% CI)  std 0.0283 s  min 0.2126 s  max 0.2635 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1833 s  mean 0.1839 +- 0.0024 s (95% CI)  std 0.0019 s  min 0.1819 s  max 0.1869 s  cpu 2.7622 s  (5 runs)
+  steady bandwidth (read + write) 56.8 GB/s
+== threads 16 schedule static,1
+N=1300000 D=500 threads=16 schedule=static,1
+zscore_seq
+  first touch      median 1.3840 s  mean 1.4045 +- 0.3423 s (95% CI)  std 0.1378 s  min 1.2782 s  max 1.5514 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4275 s  mean 0.4268 +- 0.0090 s (95% CI)  std 0.0072 s  min 0.4192 s  max 0.4379 s  cpu 0.4275 s  (5 runs)
+  steady bandwidth (read + write) 24.3 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2769 s  mean 0.2774 +- 0.0024 s (95% CI)  std 0.0010 s  min 0.2767 s  max 0.2785 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2194 s  mean 0.2190 +- 0.0014 s (95% CI)  std 0.0011 s  min 0.2174 s  max 0.2202 s  cpu 3.3745 s  (5 runs)
+  steady bandwidth (read + write) 47.4 GB/s
+minmax_seq
+  first touch      median 1.3601 s  mean 1.3497 +- 0.0963 s (95% CI)  std 0.0388 s  min 1.3068 s  max 1.3823 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4330 s  mean 0.4309 +- 0.0059 s (95% CI)  std 0.0047 s  min 0.4248 s  max 0.4358 s  cpu 0.4328 s  (5 runs)
+  steady bandwidth (read + write) 24.0 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2792 s  mean 0.2811 +- 0.0090 s (95% CI)  std 0.0036 s  min 0.2788 s  max 0.2853 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2134 s  mean 0.2152 +- 0.0040 s (95% CI)  std 0.0032 s  min 0.2124 s  max 0.2197 s  cpu 3.3013 s  (5 runs)
+  steady bandwidth (read + write) 48.7 GB/s
+== threads 16 schedule static,64
+N=1300000 D=500 threads=16 schedule=static,64
+zscore_seq
+  first touch      median 1.3451 s  mean 1.3764 +- 0.3293 s (95% CI)  std 0.1326 s  min 1.2622 s  max 1.5218 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4261 s  mean 0.4281 +- 0.0072 s (95% CI)  std 0.0058 s  min 0.4217 s  max 0.4369 s  cpu 0.4261 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2672 s  mean 0.2647 +- 0.0748 s (95% CI)  std 0.0301 s  min 0.2335 s  max 0.2935 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1859 s  mean 0.1857 +- 0.0034 s (95% CI)  std 0.0028 s  min 0.1818 s  max 0.1894 s  cpu 2.7966 s  (5 runs)
+  steady bandwidth (read + write) 56.0 GB/s
+minmax_seq
+  first touch      median 1.3333 s  mean 1.3429 +- 0.1735 s (95% CI)  std 0.0698 s  min 1.2783 s  max 1.4170 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4250 s  mean 0.4272 +- 0.0107 s (95% CI)  std 0.0086 s  min 0.4192 s  max 0.4418 s  cpu 0.4249 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2178 s  mean 0.2215 +- 0.0330 s (95% CI)  std 0.0133 s  min 0.2104 s  max 0.2362 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1827 s  mean 0.1839 +- 0.0029 s (95% CI)  std 0.0023 s  min 0.1815 s  max 0.1864 s  cpu 2.8211 s  (5 runs)
+  steady bandwidth (read + write) 56.9 GB/s
+== threads 16 schedule static,4096
+N=1300000 D=500 threads=16 schedule=static,4096
+zscore_seq
+  first touch      median 1.3653 s  mean 1.3746 +- 0.0707 s (95% CI)  std 0.0285 s  min 1.3519 s  max 1.4065 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4278 s  mean 0.4289 +- 0.0045 s (95% CI)  std 0.0036 s  min 0.4251 s  max 0.4340 s  cpu 0.4278 s  (5 runs)
+  steady bandwidth (read + write) 24.3 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2296 s  mean 0.2284 +- 0.0246 s (95% CI)  std 0.0099 s  min 0.2179 s  max 0.2376 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1819 s  mean 0.1818 +- 0.0023 s (95% CI)  std 0.0019 s  min 0.1794 s  max 0.1839 s  cpu 2.7796 s  (5 runs)
+  steady bandwidth (read + write) 57.2 GB/s
+minmax_seq
+  first touch      median 1.5155 s  mean 1.4505 +- 0.3140 s (95% CI)  std 0.1264 s  min 1.3048 s  max 1.5311 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4262 s  mean 0.4265 +- 0.0076 s (95% CI)  std 0.0061 s  min 0.4197 s  max 0.4364 s  cpu 0.4262 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2205 s  mean 0.2190 +- 0.0170 s (95% CI)  std 0.0068 s  min 0.2115 s  max 0.2250 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1828 s  mean 0.1877 +- 0.0129 s (95% CI)  std 0.0104 s  min 0.1821 s  max 0.2061 s  cpu 2.8270 s  (5 runs)
+  steady bandwidth (read + write) 56.9 GB/s
+== threads 16 schedule dynamic,1
+N=1300000 D=500 threads=16 schedule=dynamic,1
+zscore_seq
+  first touch      median 1.3550 s  mean 1.3700 +- 0.0692 s (95% CI)  std 0.0278 s  min 1.3529 s  max 1.4022 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4262 s  mean 0.4258 +- 0.0071 s (95% CI)  std 0.0057 s  min 0.4180 s  max 0.4340 s  cpu 0.4262 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.5904 s  mean 0.5883 +- 0.0258 s (95% CI)  std 0.0104 s  min 0.5770 s  max 0.5974 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.2008 s  mean 0.2014 +- 0.0020 s (95% CI)  std 0.0016 s  min 0.1997 s  max 0.2034 s  cpu 3.2578 s  (5 runs)
+  steady bandwidth (read + write) 51.8 GB/s
+minmax_seq
+  first touch      median 1.3528 s  mean 1.3501 +- 0.1638 s (95% CI)  std 0.0659 s  min 1.2828 s  max 1.4145 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4262 s  mean 0.4281 +- 0.0055 s (95% CI)  std 0.0045 s  min 0.4243 s  max 0.4356 s  cpu 0.4262 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.5938 s  mean 0.5912 +- 0.0208 s (95% CI)  std 0.0084 s  min 0.5818 s  max 0.5979 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1945 s  mean 0.1947 +- 0.0008 s (95% CI)  std 0.0006 s  min 0.1940 s  max 0.1957 s  cpu 3.1307 s  (5 runs)
+  steady bandwidth (read + write) 53.5 GB/s
+== threads 16 schedule dynamic,64
+N=1300000 D=500 threads=16 schedule=dynamic,64
+zscore_seq
+  first touch      median 1.3967 s  mean 1.3759 +- 0.2437 s (95% CI)  std 0.0981 s  min 1.2690 s  max 1.4619 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4252 s  mean 0.4250 +- 0.0032 s (95% CI)  std 0.0026 s  min 0.4222 s  max 0.4279 s  cpu 0.4252 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2411 s  mean 0.2415 +- 0.0537 s (95% CI)  std 0.0216 s  min 0.2200 s  max 0.2633 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1781 s  mean 0.1783 +- 0.0012 s (95% CI)  std 0.0009 s  min 0.1773 s  max 0.1794 s  cpu 2.8733 s  (5 runs)
+  steady bandwidth (read + write) 58.4 GB/s
+minmax_seq
+  first touch      median 1.3441 s  mean 1.3412 +- 0.1449 s (95% CI)  std 0.0583 s  min 1.2814 s  max 1.3980 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4302 s  mean 0.4309 +- 0.0028 s (95% CI)  std 0.0022 s  min 0.4291 s  max 0.4347 s  cpu 0.4300 s  (5 runs)
+  steady bandwidth (read + write) 24.2 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2179 s  mean 0.2278 +- 0.0502 s (95% CI)  std 0.0202 s  min 0.2145 s  max 0.2511 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1829 s  mean 0.1833 +- 0.0046 s (95% CI)  std 0.0037 s  min 0.1794 s  max 0.1889 s  cpu 2.9345 s  (5 runs)
+  steady bandwidth (read + write) 56.8 GB/s
+== threads 16 schedule dynamic,4096
+N=1300000 D=500 threads=16 schedule=dynamic,4096
+zscore_seq
+  first touch      median 1.4177 s  mean 1.4149 +- 0.1156 s (95% CI)  std 0.0465 s  min 1.3670 s  max 1.4600 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4249 s  mean 0.4274 +- 0.0073 s (95% CI)  std 0.0059 s  min 0.4221 s  max 0.4363 s  cpu 0.4249 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2001 s  mean 0.2029 +- 0.0168 s (95% CI)  std 0.0068 s  min 0.1979 s  max 0.2106 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1778 s  mean 0.1778 +- 0.0006 s (95% CI)  std 0.0005 s  min 0.1772 s  max 0.1786 s  cpu 2.8201 s  (5 runs)
+  steady bandwidth (read + write) 58.5 GB/s
+minmax_seq
+  first touch      median 1.4452 s  mean 1.5014 +- 0.5676 s (95% CI)  std 0.2285 s  min 1.3062 s  max 1.7527 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4266 s  mean 0.4268 +- 0.0012 s (95% CI)  std 0.0010 s  min 0.4256 s  max 0.4283 s  cpu 0.4266 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2065 s  mean 0.2035 +- 0.0150 s (95% CI)  std 0.0060 s  min 0.1965 s  max 0.2074 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1789 s  mean 0.1790 +- 0.0020 s (95% CI)  std 0.0016 s  min 0.1769 s  max 0.1813 s  cpu 2.8770 s  (5 runs)
+  steady bandwidth (read + write) 58.1 GB/s
+== threads 16 schedule guided
+N=1300000 D=500 threads=16 schedule=guided,1
+zscore_seq
+  first touch      median 1.3916 s  mean 1.4144 +- 0.3735 s (95% CI)  std 0.1503 s  min 1.2768 s  max 1.5749 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4239 s  mean 0.4237 +- 0.0039 s (95% CI)  std 0.0031 s  min 0.4208 s  max 0.4284 s  cpu 0.4239 s  (5 runs)
+  steady bandwidth (read + write) 24.5 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2291 s  mean 0.2236 +- 0.0309 s (95% CI)  std 0.0124 s  min 0.2093 s  max 0.2323 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1784 s  mean 0.1796 +- 0.0045 s (95% CI)  std 0.0036 s  min 0.1769 s  max 0.1859 s  cpu 2.8764 s  (5 runs)
+  steady bandwidth (read + write) 58.3 GB/s
+minmax_seq
+  first touch      median 1.4467 s  mean 1.5005 +- 0.3462 s (95% CI)  std 0.1393 s  min 1.3961 s  max 1.6588 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4258 s  mean 0.4261 +- 0.0043 s (95% CI)  std 0.0034 s  min 0.4232 s  max 0.4316 s  cpu 0.4258 s  (5 runs)
+  steady bandwidth (read + write) 24.4 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2064 s  mean 0.2108 +- 0.0352 s (95% CI)  std 0.0142 s  min 0.1994 s  max 0.2267 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1775 s  mean 0.1780 +- 0.0027 s (95% CI)  std 0.0022 s  min 0.1762 s  max 0.1817 s  cpu 2.8191 s  (5 runs)
+  steady bandwidth (read + write) 58.6 GB/s
+== threads 16 schedule guided,64
+N=1300000 D=500 threads=16 schedule=guided,64
+zscore_seq
+  first touch      median 1.3892 s  mean 1.3915 +- 0.1370 s (95% CI)  std 0.0551 s  min 1.3376 s  max 1.4478 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4229 s  mean 0.4226 +- 0.0066 s (95% CI)  std 0.0053 s  min 0.4166 s  max 0.4307 s  cpu 0.4229 s  (5 runs)
+  steady bandwidth (read + write) 24.6 GB/s
+zscore_par  identical to sequential
+  first touch      median 0.2111 s  mean 0.2127 +- 0.0088 s (95% CI)  std 0.0035 s  min 0.2102 s  max 0.2167 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1844 s  mean 0.1825 +- 0.0054 s (95% CI)  std 0.0043 s  min 0.1773 s  max 0.1862 s  cpu 2.9167 s  (5 runs)
+  steady bandwidth (read + write) 56.4 GB/s
+minmax_seq
+  first touch      median 1.3599 s  mean 1.3460 +- 0.1322 s (95% CI)  std 0.0532 s  min 1.2872 s  max 1.3909 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.4997 s  mean 0.5107 +- 0.1198 s (95% CI)  std 0.0965 s  min 0.4265 s  max 0.6661 s  cpu 0.4997 s  (5 runs)
+  steady bandwidth (read + write) 20.8 GB/s
+minmax_par  identical to sequential
+  first touch      median 0.2240 s  mean 0.2161 +- 0.0372 s (95% CI)  std 0.0150 s  min 0.1989 s  max 0.2255 s  cpu 0.0000 s  (3 runs)
+  steady           median 0.1856 s  mean 0.1842 +- 0.0051 s (95% CI)  std 0.0041 s  min 0.1769 s  max 0.1870 s  cpu 2.9278 s  (5 runs)
+  steady bandwidth (read + write) 56.0 GB/s
+results in results/final/20261217-1354/schedules_normalize_d500.csv
+== threads 8 schedule static
+N=1300000 D=500 threads=8 schedule=static,0  (325.7 GFLOP per covariance)
+par_reduction      median 1.7677 s  mean 1.7806 +- 0.0243 s (95% CI)  std 0.0195 s  min 1.7645 s  max 1.8070 s  cpu 13.7793 s  (5 runs)
+                   184.22 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule static,1
+N=1300000 D=500 threads=8 schedule=static,1  (325.7 GFLOP per covariance)
+par_reduction      median 1.8687 s  mean 1.8735 +- 0.0716 s (95% CI)  std 0.0576 s  min 1.8195 s  max 1.9694 s  cpu 14.4447 s  (5 runs)
+                   174.27 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule static,64
+N=1300000 D=500 threads=8 schedule=static,64  (325.7 GFLOP per covariance)
+par_reduction      median 1.8619 s  mean 1.8587 +- 0.0155 s (95% CI)  std 0.0125 s  min 1.8445 s  max 1.8737 s  cpu 14.4954 s  (5 runs)
+                   174.90 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule static,4096
+N=1300000 D=500 threads=8 schedule=static,4096  (325.7 GFLOP per covariance)
+par_reduction      median 1.8235 s  mean 1.8471 +- 0.0674 s (95% CI)  std 0.0543 s  min 1.8113 s  max 1.9421 s  cpu 14.0874 s  (5 runs)
+                   178.58 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule dynamic,1
+N=1300000 D=500 threads=8 schedule=dynamic,1  (325.7 GFLOP per covariance)
+par_reduction      median 1.8518 s  mean 1.8484 +- 0.0338 s (95% CI)  std 0.0272 s  min 1.8196 s  max 1.8779 s  cpu 14.8151 s  (5 runs)
+                   175.86 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule dynamic,64
+N=1300000 D=500 threads=8 schedule=dynamic,64  (325.7 GFLOP per covariance)
+par_reduction      median 1.8257 s  mean 1.8281 +- 0.0322 s (95% CI)  std 0.0259 s  min 1.8055 s  max 1.8716 s  cpu 14.5934 s  (5 runs)
+                   178.37 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule dynamic,4096
+N=1300000 D=500 threads=8 schedule=dynamic,4096  (325.7 GFLOP per covariance)
+par_reduction      median 1.8145 s  mean 1.8202 +- 0.0155 s (95% CI)  std 0.0125 s  min 1.8066 s  max 1.8340 s  cpu 14.2064 s  (5 runs)
+                   179.47 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule guided
+N=1300000 D=500 threads=8 schedule=guided,1  (325.7 GFLOP per covariance)
+par_reduction      median 1.7814 s  mean 1.7968 +- 0.0513 s (95% CI)  std 0.0414 s  min 1.7547 s  max 1.8459 s  cpu 14.2412 s  (5 runs)
+                   182.80 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 8 schedule guided,64
+N=1300000 D=500 threads=8 schedule=guided,64  (325.7 GFLOP per covariance)
+par_reduction      median 1.7644 s  mean 1.7738 +- 0.0328 s (95% CI)  std 0.0264 s  min 1.7478 s  max 1.8169 s  cpu 14.1110 s  (5 runs)
+                   184.56 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule static
+N=1300000 D=500 threads=16 schedule=static,0  (325.7 GFLOP per covariance)
+par_reduction      median 1.8663 s  mean 1.8709 +- 0.0914 s (95% CI)  std 0.0736 s  min 1.8026 s  max 1.9889 s  cpu 25.2949 s  (5 runs)
+                   174.49 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule static,1
+N=1300000 D=500 threads=16 schedule=static,1  (325.7 GFLOP per covariance)
+par_reduction      median 1.9115 s  mean 1.9027 +- 0.0354 s (95% CI)  std 0.0285 s  min 1.8676 s  max 1.9397 s  cpu 25.6247 s  (5 runs)
+                   170.37 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule static,64
+N=1300000 D=500 threads=16 schedule=static,64  (325.7 GFLOP per covariance)
+par_reduction      median 1.9183 s  mean 1.9325 +- 0.0764 s (95% CI)  std 0.0616 s  min 1.8759 s  max 2.0360 s  cpu 25.9754 s  (5 runs)
+                   169.76 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule static,4096
+N=1300000 D=500 threads=16 schedule=static,4096  (325.7 GFLOP per covariance)
+par_reduction      median 1.9068 s  mean 1.9012 +- 0.0245 s (95% CI)  std 0.0197 s  min 1.8683 s  max 1.9191 s  cpu 25.8418 s  (5 runs)
+                   170.79 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule dynamic,1
+N=1300000 D=500 threads=16 schedule=dynamic,1  (325.7 GFLOP per covariance)
+par_reduction      median 1.7756 s  mean 1.7722 +- 0.0186 s (95% CI)  std 0.0149 s  min 1.7559 s  max 1.7869 s  cpu 28.3649 s  (5 runs)
+                   183.41 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule dynamic,64
+N=1300000 D=500 threads=16 schedule=dynamic,64  (325.7 GFLOP per covariance)
+par_reduction      median 1.7760 s  mean 1.7721 +- 0.0118 s (95% CI)  std 0.0095 s  min 1.7617 s  max 1.7829 s  cpu 28.3780 s  (5 runs)
+                   183.36 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule dynamic,4096
+N=1300000 D=500 threads=16 schedule=dynamic,4096  (325.7 GFLOP per covariance)
+par_reduction      median 1.7932 s  mean 1.7945 +- 0.0178 s (95% CI)  std 0.0144 s  min 1.7739 s  max 1.8088 s  cpu 27.6465 s  (5 runs)
+                   181.61 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule guided
+N=1300000 D=500 threads=16 schedule=guided,1  (325.7 GFLOP per covariance)
+par_reduction      median 1.9804 s  mean 1.9518 +- 0.0831 s (95% CI)  std 0.0669 s  min 1.8343 s  max 1.9945 s  cpu 27.6614 s  (5 runs)
+                   164.44 GFLOP/s   max |C - blocked_seq| 1.1e-13
+== threads 16 schedule guided,64
+N=1300000 D=500 threads=16 schedule=guided,64  (325.7 GFLOP per covariance)
+par_reduction      median 1.9168 s  mean 1.8964 +- 0.1119 s (95% CI)  std 0.0901 s  min 1.7604 s  max 1.9812 s  cpu 27.5774 s  (5 runs)
+                   169.89 GFLOP/s   max |C - blocked_seq| 1.1e-13
+results in results/final/20261217-1354/schedules_covariance_d500.csv
+
+=== 14:48:42  layout: by rows, by columns, column-major copy
+N=1000000 D=500 threads=1 schedule=dynamic,1
+rows_seq           median 0.3708 s  mean 0.3702 +- 0.0031 s (95% CI)  std 0.0025 s  min 0.3674 s  max 0.3734 s  cpu 0.3708 s  (5 runs)
+                   21.6 GB/s   max relative difference vs rows_seq 0.00e+00
+bycols_seq         median 7.1946 s  mean 7.2123 +- 0.1234 s (95% CI)  std 0.0994 s  min 7.1164 s  max 7.3791 s  cpu 7.1928 s  (5 runs)
+                   1.1 GB/s   max relative difference vs rows_seq 1.82e-14
+colmajor_seq       median 0.5482 s  mean 0.5556 +- 0.0198 s (95% CI)  std 0.0160 s  min 0.5439 s  max 0.5826 s  cpu 0.5482 s  (5 runs)
+                   14.6 GB/s   max relative difference vs rows_seq 1.82e-14
+-- threads 1  schedule static
+N=1000000 D=500 threads=1 schedule=static,0
+rows_par           median 0.4135 s  mean 0.4169 +- 0.0119 s (95% CI)  std 0.0096 s  min 0.4100 s  max 0.4336 s  cpu 0.4135 s  (5 runs)
+                   19.3 GB/s   max relative difference vs rows_seq 0.00e+00
+bycols_par         median 7.1626 s  mean 7.1738 +- 0.1510 s (95% CI)  std 0.1216 s  min 7.0171 s  max 7.3440 s  cpu 7.1616 s  (5 runs)
+                   1.1 GB/s   max relative difference vs rows_seq 1.82e-14
+colmajor_par       median 0.5462 s  mean 0.5468 +- 0.0060 s (95% CI)  std 0.0048 s  min 0.5400 s  max 0.5517 s  cpu 0.5462 s  (5 runs)
+                   14.6 GB/s   max relative difference vs rows_seq 1.82e-14
+transpose          median 1.7705 s  mean 1.7544 +- 0.4475 s (95% CI)  std 0.3604 s  min 1.3895 s  max 2.1258 s  cpu 1.7646 s  (5 runs)
+                   4.5 GB/s   max relative difference vs rows_seq 0.00e+00
+-- threads 2  schedule static
+N=1000000 D=500 threads=2 schedule=static,0
+rows_par           median 0.2233 s  mean 0.2245 +- 0.0038 s (95% CI)  std 0.0030 s  min 0.2210 s  max 0.2282 s  cpu 0.4473 s  (5 runs)
+                   35.8 GB/s   max relative difference vs rows_seq 2.40e-16
+bycols_par         median 3.8426 s  mean 3.8841 +- 0.1501 s (95% CI)  std 0.1209 s  min 3.7600 s  max 4.0778 s  cpu 7.6863 s  (5 runs)
+                   2.1 GB/s   max relative difference vs rows_seq 1.82e-14
+colmajor_par       median 0.2921 s  mean 0.2943 +- 0.0106 s (95% CI)  std 0.0086 s  min 0.2862 s  max 0.3077 s  cpu 0.5841 s  (5 runs)
+                   27.4 GB/s   max relative difference vs rows_seq 1.82e-14
+transpose          median 1.0623 s  mean 0.9784 +- 0.1772 s (95% CI)  std 0.1427 s  min 0.7913 s  max 1.0987 s  cpu 1.9659 s  (5 runs)
+                   7.5 GB/s   max relative difference vs rows_seq 0.00e+00
+-- threads 4  schedule static
+N=1000000 D=500 threads=4 schedule=static,0
+rows_par           median 0.1500 s  mean 0.1517 +- 0.0051 s (95% CI)  std 0.0041 s  min 0.1483 s  max 0.1584 s  cpu 0.5939 s  (5 runs)
+                   53.3 GB/s   max relative difference vs rows_seq 2.21e-16
+bycols_par         median 2.0609 s  mean 2.0633 +- 0.0517 s (95% CI)  std 0.0416 s  min 2.0122 s  max 2.1280 s  cpu 8.1689 s  (5 runs)
+                   3.9 GB/s   max relative difference vs rows_seq 1.82e-14
+colmajor_par       median 0.1798 s  mean 0.1800 +- 0.0012 s (95% CI)  std 0.0009 s  min 0.1788 s  max 0.1813 s  cpu 0.7193 s  (5 runs)
+                   44.5 GB/s   max relative difference vs rows_seq 1.82e-14
+transpose          median 0.5128 s  mean 0.5163 +- 0.0186 s (95% CI)  std 0.0150 s  min 0.5035 s  max 0.5402 s  cpu 1.6374 s  (5 runs)
+                   15.6 GB/s   max relative difference vs rows_seq 0.00e+00
+-- threads 8  schedule static
+N=1000000 D=500 threads=8 schedule=static,0
+rows_par           median 0.1257 s  mean 0.1275 +- 0.0034 s (95% CI)  std 0.0027 s  min 0.1255 s  max 0.1315 s  cpu 1.0026 s  (5 runs)
+                   63.7 GB/s   max relative difference vs rows_seq 3.10e-16
+bycols_par         median 1.5046 s  mean 1.5272 +- 0.0583 s (95% CI)  std 0.0470 s  min 1.4870 s  max 1.6034 s  cpu 11.7955 s  (5 runs)
+                   5.3 GB/s   max relative difference vs rows_seq 1.82e-14
+colmajor_par       median 0.1397 s  mean 0.1394 +- 0.0027 s (95% CI)  std 0.0022 s  min 0.1361 s  max 0.1421 s  cpu 1.1137 s  (5 runs)
+                   57.3 GB/s   max relative difference vs rows_seq 1.82e-14
+transpose          median 0.4918 s  mean 0.4932 +- 0.0178 s (95% CI)  std 0.0144 s  min 0.4808 s  max 0.5161 s  cpu 2.8308 s  (5 runs)
+                   16.3 GB/s   max relative difference vs rows_seq 0.00e+00
+-- threads 16  schedule static
+N=1000000 D=500 threads=16 schedule=static,0
+rows_par           median 0.1346 s  mean 0.1341 +- 0.0054 s (95% CI)  std 0.0043 s  min 0.1288 s  max 0.1387 s  cpu 2.0657 s  (5 runs)
+                   59.4 GB/s   max relative difference vs rows_seq 2.40e-16
+bycols_par         median 1.4675 s  mean 1.4719 +- 0.0232 s (95% CI)  std 0.0187 s  min 1.4568 s  max 1.5036 s  cpu 22.1655 s  (5 runs)
+                   5.5 GB/s   max relative difference vs rows_seq 1.82e-14
+colmajor_par       median 0.1213 s  mean 0.1215 +- 0.0019 s (95% CI)  std 0.0016 s  min 0.1200 s  max 0.1241 s  cpu 1.9107 s  (5 runs)
+                   66.0 GB/s   max relative difference vs rows_seq 1.82e-14
+transpose          median 0.4240 s  mean 0.4272 +- 0.0146 s (95% CI)  std 0.0118 s  min 0.4118 s  max 0.4399 s  cpu 4.5572 s  (5 runs)
+                   18.9 GB/s   max relative difference vs rows_seq 0.00e+00
+
+=== 14:52:38  end
+-- threads 1  schedule static
+threads  1  frequency (GHz): median 4.70  min 4.70  max 4.70   per thread: 4.70
+-- threads 16  schedule static
+threads 16  frequency (GHz): median 3.87  min 3.18  max 4.25   per thread: 3.91 4.20 4.07 4.24 3.37 3.39 3.90 3.80 3.82 4.25 4.23 4.14 3.18 3.31 3.72 3.83
+pages written to swap during the run: 0  (should be 0)
+results in results/final/20261217-1354
