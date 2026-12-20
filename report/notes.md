@@ -3,7 +3,7 @@
 Raccolta progressiva delle informazioni utili alla relazione, organizzata secondo le sezioni della traccia.
 Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure · **[da fare]** informazione ancora da raccogliere.
 
-**Stato al 2026-12-17** (pulizia delle voci aperte): tutte le voci **[da fare]** e **[da decidere]** delle fasi di sviluppo sono chiuse (fatte, decise o escluse, con il motivo accanto). Le **[ipotesi]** sono segnate come *confermate*, *superate* o *non verificabili* (WSL 2 nasconde la topologia e non ha `perf`): quelle non verificabili vanno presentate in relazione come ipotesi. Restano solo: citazione BibTeX (README, punto 6), relazione (punto 7) e presentazione (punto 8).
+**Stato al 2026-12-17** (pulizia delle voci aperte): tutte le voci **[da fare]** e **[da decidere]** delle fasi di sviluppo sono chiuse (fatte, decise o escluse, con il motivo accanto). Le **[ipotesi]** sono segnate come *confermate*, *superate* o *non verificabili* (WSL 2 nasconde la topologia e non ha `perf`): quelle non verificabili vanno presentate in relazione come ipotesi. README con citazione BibTeX fatto il 2026-12-18 (punto 6). Restano solo: relazione (punto 7) e presentazione (punto 8).
 
 ---
 
@@ -19,7 +19,7 @@ Legenda: **[deciso]** scelta presa · **[ipotesi]** da verificare con le misure 
 - È il pre-processing tipico prima di un modello di anomaly detection (contesto del benchmark ESA-ADB).
 
 ## Dataset
-- ESA Anomaly Dataset, Mission1 — Zenodo 12528695, licenza CC BY 3.0 IGO; benchmark: github.com/kplabs-pl/ESA-ADB. **[da fare]** citazione completa (BibTeX) per relazione e README → punto 6 (README).
+- ESA Anomaly Dataset, Mission1 — Zenodo 12528695, licenza CC BY 3.0 IGO; benchmark: github.com/kplabs-pl/ESA-ADB. Citazione completa (BibTeX ufficiale di Zenodo, DOI 10.5281/zenodo.12528696, più l'articolo ESA-ADB su DMLR 2026) **[fatto]**: nel `README.md`, da riusare nella relazione.
 - 76 canali, ~14 anni; timestamp irregolari → ricampionamento su griglia fissa (zero-order hold, 1 campione ogni 30 s, come ESA-ADB), fatto una volta in Python, non incluso nei tempi.
 - Dimensione reale dopo il ricampionamento: **N = 14 728 320 righe × D = 76** → 8,95 GB in double (`data/esa_mission1.bin`, D8). Gestione della memoria: z-score in-place + caricamento senza page cache (P14).
 - Sviluppo su matrice sintetica 10⁶ × 100 double = 10⁸ elementi × 8 B = **800 MB** (1,6 GB con una seconda matrice per l'output normalizzato).
@@ -1075,6 +1075,14 @@ Raccolta ordinata di come lavoriamo (dettagli e numeri nelle sezioni D e P). Per
 - Banda (GB/s) e GFLOP/s contro i limiti misurati (STREAM) e teorici (picco FLOP) → **roofline** (fatto, P13).
 - Legge di **Amdahl** (quota degli stadi di memoria che cresce con i thread) e **Gustafson** discussa **senza** esperimento di weak scaling: le linee guida chiedono il confronto con Amdahl e Gustafson; i nostri tre problemi (10⁶ × 100, 10⁶ × 500, ESA 14,7·10⁶ × 76) hanno frazioni parallele diverse. Con D = 500 la covarianza (la parte che scala) pesa l'87 % del sequenziale e lo speedup è più alto (4,9×) che con D = 100 (61 %, 3,8×) o ESA (57 %, 3,5×) (misure finali): un problema "più grande" nella parte parallela scala meglio, che è l'idea di Gustafson.
 - Lettura dello speedup insieme ai tempi assoluti (P6: senza SIMD lo speedup sembra migliore solo perché il sequenziale è più lento).
+
+### README del repository **[deciso]** (2026-12-18)
+- **Solo numeri ufficiali** (`results/final/20261217-1354`): quelli di sviluppo sono a 3,1 GHz e non si confrontano; il README lo dice.
+- **Per primo un avvio rapido su 10⁶ × 100** (0,8 GB): chi valuta può provare la pipeline in pochi minuti, senza scaricare i dati ESA.
+- **Due tabelle di parametri** (argomenti dei programmi; thread, schedule, SIMD), come chiede la traccia. Avviso su `OMP_SCHEDULE`: il default di libgomp è `dynamic,1`.
+- **MD5 dell'archivio ESA** nel README: i canali sono pickle Python, che possono eseguire codice all'apertura, quindi si usa solo l'archivio ufficiale verificato.
+- **Verifica**: su un clone pulito eseguiti le tre build, generazione, pipeline, validazione PCA (tutti i controlli OK), ThreadSanitizer (0 segnalazioni), grafici e `--inplace`. Non rieseguiti: download e ricampionamento ESA, `run_final.sh`.
+- La build ThreadSanitizer (clang++, `-O1`) avvisa 4 volte "loop not vectorized" in `layout.cpp`: innocuo, quella build cerca data race e non si usa per i tempi.
 
 ## Results and analysis — osservazioni per la relazione
 Messaggi principali emersi da P1–P15, già pronti per le sezioni "Results" e "Discussion". **Numeri aggiornati alle misure finali** (`results/final/20261217-1354/`, matrice 1,3·10⁶ × 500 se non indicato; la parte layout usa 10⁶ × 500) **[deciso]**, 2026-12-17. Le sezioni P1–P15 restano come diario dello sviluppo, con i numeri delle sessioni di allora.
